@@ -5,6 +5,8 @@ Each version's section becomes the description of its GitHub release.
 
 ## [Unreleased]
 
+- Added a French interface and user guide. System language selection now recognizes French.
+
 ## [1.1.2] — 2026-11-14
 
 Most of these fixes come from [@z6gg](https://github.com/z6gg) in [#6](https://github.com/Piwqust/claude-switcher/pull/6). Thank you!

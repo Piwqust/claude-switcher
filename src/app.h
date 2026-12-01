@@ -17,7 +17,7 @@ struct Item {
 
 enum class StartMode { Window, Tray, Startup };
 
-inline const wchar_t* AppTitle() { return Tr(L"Claude Accounts", L"Аккаунты Claude"); }
+inline const wchar_t* AppTitle() { return Tr(L"Claude Accounts", L"Аккаунты Claude", L"Comptes Claude"); }
 
 namespace App {
     extern std::vector<Item> items;
@@ -83,7 +83,7 @@ namespace Picker {
 namespace Flyout { void Toggle(); void Hide(); bool Visible(); void Restyle(); void Invalidate(); }
 namespace SettingsWin { void Show(); bool Visible(); void Restyle(); void Invalidate(); }
 namespace Dialogs {
-    bool Ask(HWND owner, const std::wstring& title, const std::wstring& text, const std::wstring& yes, bool danger = false, const std::wstring& no = Tr(L"Cancel", L"Отмена"));
+    bool Ask(HWND owner, const std::wstring& title, const std::wstring& text, const std::wstring& yes, bool danger = false, const std::wstring& no = Tr(L"Cancel", L"Отмена", L"Annuler"));
     void Info(HWND owner, const std::wstring& title, const std::wstring& text);
     void Transfer(HWND owner, const std::wstring& sourceId);
     void RestyleAll();

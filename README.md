@@ -19,7 +19,7 @@
 &nbsp;
 <a href="https://github.com/Piwqust/claude-switcher/releases/latest/download/ClaudeProfileSwitcher-arm64.exe"><img src="docs/images/download-arm64.svg" alt="Download for Windows ARM64" height="52"></a>
 
-<sub>One exe, nothing else to install · <a href="https://claude-switcher.angleford.co">website</a> · <a href="https://github.com/Piwqust/claude-switcher/releases">all releases</a> · <a href="docs/guide.md">user guide</a> · <a href="README.ru.md">Русский</a></sub>
+<sub>One exe, nothing else to install · <a href="https://claude-switcher.angleford.co">website</a> · <a href="https://github.com/Piwqust/claude-switcher/releases">all releases</a> · <a href="docs/guide.md">user guide</a> · <a href="README.fr.md">Français</a> · <a href="README.ru.md">Русский</a></sub>
 
 </div>
 
@@ -30,7 +30,7 @@ Claude Desktop holds one sign-in at a time, so switching to your work account me
 - **Usage at a glance.** Each card shows how much of the 5-hour and 7-day limits that account has used.
 - **An account for the terminal.** Choose **Use for Claude Code** in a card's ⋯ menu: ordinary `claude` launches from any folder use that account without another login.
 - **Your main account stays as it is**, with auto update and `claude://` links.
-- **Small and native.** One C++ exe of about 650 KB, no .NET or Electron, English and Russian, dark and light themes.
+- **Small and native.** One C++ exe of about 650 KB, no .NET or Electron, English, French and Russian, dark and light themes.
 
 ## Install
 

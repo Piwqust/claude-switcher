@@ -15,7 +15,7 @@ namespace {
         void Start() {
             sizeToContent = true;
             backdrop = 3;   // Acrylic, like the system's own tray flyouts
-            Create(Tr(L"Account list", L"Список аккаунтов"), WS_POPUP, WS_EX_TOOLWINDOW | WS_EX_TOPMOST, W, 300, nullptr, true);
+            Create(Tr(L"Account list", L"Список аккаунтов", L"Liste des comptes"), WS_POPUP, WS_EX_TOOLWINDOW | WS_EX_TOPMOST, W, 300, nullptr, true);
         }
 
         float Appear() {
@@ -31,9 +31,9 @@ namespace {
         std::wstring Limits(const Item& it, float maxW) {
             auto& u = it.p.usage;
             if (!u.known || (u.fiveHour < 0 && u.week < 0)) return L"";
-            std::wstring s = Tr(L"5 h ", L"5 ч ");
+            std::wstring s = Tr(L"5 h ", L"5 ч ", L"5 h ");
             s += u.fiveHour >= 0 ? Util::Format(L"%d%%", (int)std::lround(u.fiveHour)) : L"—";
-            s += Tr(L" · 7 d ", L" · 7 дн ");
+            s += Tr(L" · 7 d ", L" · 7 дн ", L" · 7 j ");
             s += u.week >= 0 ? Util::Format(L"%d%%", (int)std::lround(u.week)) : L"—";
             // The row is narrow: the time goes only when it fits whole, older dates and the rest are on the card.
             auto age = Core::Age(u.newest());
@@ -60,7 +60,7 @@ namespace {
             auto up = Update::State();
             if (up == Update::Phase::Ready || up == Update::Phase::Downloading || up == Update::Phase::Installing) {
                 bool busy = up != Update::Phase::Ready;
-                auto label = busy ? std::wstring(Tr(L"Updating…", L"Обновляю…")) : std::wstring(Tr(L"Update", L"Обновить"));
+                auto label = busy ? std::wstring(Tr(L"Updating…", L"Обновляю…", L"Mise à jour…")) : std::wstring(Tr(L"Update", L"Обновить", L"Mettre à jour"));
                 float bw = Measure(label, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD)).width + 28, bx = W - 88 - bw;
                 Button(Id("fo-update"), { bx, 12, bw, 28 }, label, true, [] { Update::Install(); }, false, !busy);
                 titleW = bx - 24;
@@ -99,11 +99,11 @@ namespace {
             y += 9;
             Row(Id("fo-add"), y, [this] { Hide(); App::AddAccount(); });
             Glyph(Glyphs::Add, { 14, y, 32, RowH }, 14, T.text2);
-            Text(Tr(L"Add account", L"Добавить аккаунт"), { 56, y, 200, RowH }, Font(14), T.text);
+            Text(Tr(L"Add account", L"Добавить аккаунт", L"Ajouter un compte"), { 56, y, 200, RowH }, Font(14), T.text);
             y += RowH;
             Row(Id("fo-exit"), y, [this] { Hide(); App::Exit(); });
             Glyph(Glyphs::Power, { 14, y, 32, RowH }, 14, T.text2);
-            Text(Tr(L"Quit switcher", L"Закрыть переключатель"), { 56, y, 220, RowH }, Font(14), T.text);
+            Text(Tr(L"Quit switcher", L"Закрыть переключатель", L"Quitter"), { 56, y, 220, RowH }, Font(14), T.text);
             y += RowH + 6;
             contentHeight = y;
             PopOpacity();

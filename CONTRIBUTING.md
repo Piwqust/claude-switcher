@@ -49,17 +49,18 @@ On an interactive Windows desktop, `build\x64\CodeAuthTests.exe --menu-refresh` 
 
 ## Interface text
 
-Every string sits in the code in both languages: `Tr(L"English", L"Русский")`. Add both whenever you add one. Plurals go through `Util::Count`, quotes through `Util::Q` (“…” in English, «…» in Russian), dates through `Util::When` and `Core::Age`.
+Interface strings sit together in the code: `Tr(L"English", L"Русский", L"Français")`. Include all three when adding a string. Plurals go through `Util::Count`, quotes through `Util::Q` (“…” in English, «…» in Russian, « … » in French), dates through `Util::When` and `Core::Age`.
 
 Keep text short and plain: buttons name the action ("Open now"), labels name the data, and errors say what happened and what to do next. Want another language? Open an issue first so we can agree on how to structure it.
 
 ## Before opening a pull request
 
 1. Build x64, and ARM64 too if you changed anything platform-specific.
-2. Try your change in the demo, in both themes and both languages:
+2. Try your change in the demo, in both themes and in each language:
    ```powershell
    .\tools\demo.ps1 -Theme dark
    .\tools\demo.ps1 -Theme light -Language ru
+   .\tools\demo.ps1 -Theme dark -Language fr
    ```
    The demo runs over made-up accounts in `%TEMP%\cps-demo`. It never starts Claude and leaves your shortcuts, start with Windows, global shortcuts and the real switcher alone.
 3. If you changed how anything looks, regenerate the pictures in `docs/images`: `.\tools\make-images.ps1`. It captures only the demo's own windows with PrintWindow, so nothing else on your screen can end up in them. Then `.\tools\hero\render.ps1` turns the same captures into the animated hero at the top of the README and the social preview. It needs Node.js and ffmpeg; `npx remotion studio` in `tools\hero` previews the animation. The download buttons in the README are drawn by `python tools\make-buttons.py`.
