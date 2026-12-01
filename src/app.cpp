@@ -6,10 +6,10 @@
 #include <set>
 
 std::wstring Item::Status() const {
-    if (deleting) return Tr(L"Deleting…", L"Удаляется…");
-    if (launching) return Tr(L"Starting…", L"Запускается…");
-    if (closing) return Tr(L"Closing…", L"Закрывается…");
-    if (p.pid) return Tr(L"Open", L"Открыт");
+    if (deleting) return Tr(L"Deleting…", L"Удаляется…", L"Suppression…");
+    if (launching) return Tr(L"Starting…", L"Запускается…", L"Démarrage…");
+    if (closing) return Tr(L"Closing…", L"Закрывается…", L"Fermeture…");
+    if (p.pid) return Tr(L"Open", L"Открыт", L"Ouvrir");
     return Util::When(p.lastUsed);
 }
 
@@ -51,7 +51,7 @@ namespace App {
                 else if (profile.id.empty()) CodeAuth::Restore();
                 else CodeAuth::Use(profile);
             } catch (const std::wstring& error) { r->error = error; }
-              catch (...) { r->error = Tr(L"Couldn't change the Claude Code account", L"Не удалось сменить аккаунт Claude Code"); }
+              catch (...) { r->error = Tr(L"Couldn't change the Claude Code account", L"Не удалось сменить аккаунт Claude Code", L"Impossible de changer le compte Claude Code"); }
             try { r->profile = CodeAuth::Selected(); } catch (...) {}
             if (!PostMessageW(tray, WM_CODE_AUTH, 0, (LPARAM)r)) delete r;
         }).detach();
@@ -192,29 +192,29 @@ namespace App {
             for (size_t k = 0; k < menuItems.size(); k++) if (menuItems[k].running()) AppendMenuW(sub, MF_STRING, base + k, menuItems[k].name.c_str());
             if (open.size() > 1) {
                 AppendMenuW(sub, MF_SEPARATOR, 0, nullptr);
-                AppendMenuW(sub, MF_STRING, all, Tr(L"All open", L"Все открытые"));
+                AppendMenuW(sub, MF_STRING, all, Tr(L"All open", L"Все открытые", L"Tous les comptes ouverts"));
             }
             AppendMenuW(m, MF_POPUP, (UINT_PTR)sub, label);
         };
-        perAccount(200, 5, Tr(L"Restart Claude", L"Перезапустить Claude"));
-        perAccount(300, 6, Tr(L"Close Claude", L"Закрыть Claude"));
+        perAccount(200, 5, Tr(L"Restart Claude", L"Перезапустить Claude", L"Redémarrer Claude"));
+        perAccount(300, 6, Tr(L"Close Claude", L"Закрыть Claude", L"Fermer Claude"));
         HMENU code = CreatePopupMenu();
         for (size_t k = 0; k < menuItems.size(); k++)
             AppendMenuW(code, MF_STRING | (codeBusy ? MF_GRAYED : 0) | (menuItems[k].p.id == codeProfile ? MF_CHECKED : 0), 400 + k, menuItems[k].name.c_str());
         if (!codeProfile.empty()) {
             AppendMenuW(code, MF_SEPARATOR, 0, nullptr);
-            AppendMenuW(code, MF_STRING | (codeBusy ? MF_GRAYED : 0), 7, Tr(L"Restore previous login", L"Вернуть прежний вход"));
+            AppendMenuW(code, MF_STRING | (codeBusy ? MF_GRAYED : 0), 7, Tr(L"Restore previous login", L"Вернуть прежний вход", L"Rétablir la connexion précédente"));
         }
-        AppendMenuW(m, MF_POPUP, (UINT_PTR)code, Tr(L"Claude Code default account", L"Аккаунт Claude Code по умолчанию"));
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)code, Tr(L"Claude Code default account", L"Аккаунт Claude Code по умолчанию", L"Compte Claude Code par défaut"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
         auto up = Update::State();
-        if (up == Update::Phase::Ready) AppendMenuW(m, MF_STRING, 8, Util::Format(Tr(L"Update to %s", L"Обновить до %s"), Update::Latest().c_str()).c_str());
-        else if (up == Update::Phase::Downloading || up == Update::Phase::Installing) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, Tr(L"Updating…", L"Обновляется…"));
-        AppendMenuW(m, MF_STRING, 1, Tr(L"Show accounts", L"Открыть окно выбора"));
-        AppendMenuW(m, MF_STRING, 2, Tr(L"Add account…", L"Добавить аккаунт…"));
-        AppendMenuW(m, MF_STRING, 3, Tr(L"Settings", L"Настройки"));
+        if (up == Update::Phase::Ready) AppendMenuW(m, MF_STRING, 8, Util::Format(Tr(L"Update to %s", L"Обновить до %s", L"Mettre à jour vers %s"), Update::Latest().c_str()).c_str());
+        else if (up == Update::Phase::Downloading || up == Update::Phase::Installing) AppendMenuW(m, MF_STRING | MF_GRAYED, 0, Tr(L"Updating…", L"Обновляется…", L"Mise à jour…"));
+        AppendMenuW(m, MF_STRING, 1, Tr(L"Show accounts", L"Открыть окно выбора", L"Afficher les comptes"));
+        AppendMenuW(m, MF_STRING, 2, Tr(L"Add account…", L"Добавить аккаунт…", L"Ajouter un compte…"));
+        AppendMenuW(m, MF_STRING, 3, Tr(L"Settings", L"Настройки", L"Paramètres"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING, 4, Tr(L"Quit switcher", L"Закрыть переключатель"));
+        AppendMenuW(m, MF_STRING, 4, Tr(L"Quit switcher", L"Закрыть переключатель", L"Quitter"));
         SetMenuDefaultItem(m, 1, FALSE);
         POINT pt; GetCursorPos(&pt);
         SetForegroundWindow(tray);
@@ -320,7 +320,7 @@ namespace App {
             for (auto& id : ids) {
                 try { Core::Start(id); }
                 catch (const std::wstring& e) { r->errors.push_back(e); Core::Log(e); }
-                catch (...) { r->errors.push_back(Util::Format(Tr(L"Couldn't open %s", L"Не удалось открыть %s"), Util::Q(id).c_str())); }
+                catch (...) { r->errors.push_back(Util::Format(Tr(L"Couldn't open %s", L"Не удалось открыть %s", L"Impossible d’ouvrir %s"), Util::Q(id).c_str())); }
             }
             if (!PostMessageW(tray, WM_LAUNCHED, 0, (LPARAM)r)) delete r;
         }).detach();
@@ -337,7 +337,7 @@ namespace App {
             for (auto& id : ids) {
                 try { Core::Restart(id); }
                 catch (const std::wstring& e) { r->errors.push_back(e); Core::Log(e); }
-                catch (...) { r->errors.push_back(Util::Format(Tr(L"Couldn't restart %s", L"Не удалось перезапустить %s"), Util::Q(id).c_str())); }
+                catch (...) { r->errors.push_back(Util::Format(Tr(L"Couldn't restart %s", L"Не удалось перезапустить %s", L"Impossible de redémarrer %s"), Util::Q(id).c_str())); }
             }
             if (!PostMessageW(tray, WM_LAUNCHED, 0, (LPARAM)r)) delete r;
         }).detach();
@@ -352,7 +352,7 @@ namespace App {
             for (auto& id : ids) {
                 try { Core::Close(id); }
                 catch (const std::wstring& e) { r->errors.push_back(e); Core::Log(e); }
-                catch (...) { r->errors.push_back(Util::Format(Tr(L"Couldn't close %s", L"Не удалось закрыть %s"), Util::Q(id).c_str())); }
+                catch (...) { r->errors.push_back(Util::Format(Tr(L"Couldn't close %s", L"Не удалось закрыть %s", L"Impossible de fermer %s"), Util::Q(id).c_str())); }
             }
             if (!PostMessageW(tray, WM_LAUNCHED, 0, (LPARAM)r)) delete r;
         }).detach();
@@ -363,12 +363,14 @@ namespace App {
         // once the switcher handles claude:// links. Without that the sign-in is lost, so this
         // asks on every add until it is set up.
         if (!Paths::Demo && !Core::LinksRouted()) {
-            if (Dialogs::Ask(Owner(nullptr), Tr(L"Let sign-in come back to this account", L"Чтобы вход вернулся в этот аккаунт"),
+            if (Dialogs::Ask(Owner(nullptr), Tr(L"Let sign-in come back to this account", L"Чтобы вход вернулся в этот аккаунт", L"Terminer la connexion dans ce compte"),
                              Tr(L"Signing in with Google or single sign-on finishes in the browser, and Windows sends the way back to the main account. "
                                 L"In the Settings page that opens, choose Claude Profile Switcher for CLAUDE: then it comes back to the account you started it in. This is needed once.",
                                 L"Вход через Google или единый вход завершается в браузере, и Windows отправляет возврат в основной аккаунт. "
-                                L"В открывшихся параметрах выберите Claude Profile Switcher для CLAUDE: тогда вход вернётся в тот аккаунт, из которого начат. Это нужно один раз."),
-                             Tr(L"Open Settings", L"Открыть параметры"), false, Tr(L"Not now", L"Не сейчас")))
+                                L"В открывшихся параметрах выберите Claude Profile Switcher для CLAUDE: тогда вход вернётся в тот аккаунт, из которого начат. Это нужно один раз.",
+                                L"La connexion Google ou SSO se termine dans le navigateur. Windows revient ensuite au compte principal. "
+                                L"Dans les paramètres qui s’ouvrent, choisissez Claude Profile Switcher pour CLAUDE afin de revenir au compte qui a lancé la connexion. Ce réglage ne se fait qu’une fois."),
+                             Tr(L"Open Settings", L"Открыть параметры", L"Ouvrir les paramètres"), false, Tr(L"Not now", L"Не сейчас", L"Plus tard")))
                 Core::ChooseLinkHandler();
         }
         std::thread([] {
@@ -401,7 +403,7 @@ namespace App {
             it->p = renamed; it->name = Core::DisplayName(renamed); it->letters = Core::BadgeLetter(it->name);
             WinShell::UpdateJumpList(Profiles());
             RedrawAll();
-        } catch (const std::wstring& e) { Dialogs::Info(Owner(nullptr), Tr(L"Couldn't rename", L"Не удалось переименовать"), e); }
+        } catch (const std::wstring& e) { Dialogs::Info(Owner(nullptr), Tr(L"Couldn't rename", L"Не удалось переименовать", L"Impossible de renommer"), e); }
     }
 
     struct DeleteResult { std::wstring id, error; };
@@ -411,10 +413,10 @@ namespace App {
         if (!it || it->p.isDefault || it->deleting) return;
         auto name = it->name;
         std::wstring text = Tr(L"This signs the account out on this PC. Its profile folder, saved sign-in and shortcuts are deleted; other accounts stay",
-                               L"Вы выйдете из этого аккаунта на этом компьютере. Папка профиля, сохранённый вход и ярлыки удалятся, остальные аккаунты останутся");
-        if (id == codeProfile) text = Tr(L"Claude Code goes back to its previous login. ", L"Claude Code вернётся к прежнему входу. ") + text;
-        if (it->running()) text = Tr(L"Its Claude window and Claude Code sessions will be closed first. ", L"Сначала закроются его окно Claude и сеансы Claude Code. ") + text;
-        if (!Dialogs::Ask(Owner(owner), Util::Format(Tr(L"Delete %s?", L"Удалить %s?"), Util::Q(name).c_str()), text, Tr(L"Delete", L"Да, удалить"), true)) return;
+                               L"Вы выйдете из этого аккаунта на этом компьютере. Папка профиля, сохранённый вход и ярлыки удалятся, остальные аккаунты останутся", L"Ce compte sera déconnecté de ce PC. Son dossier de profil, sa connexion enregistrée et ses raccourcis seront supprimés. Les autres comptes seront conservés");
+        if (id == codeProfile) text = Tr(L"Claude Code goes back to its previous login. ", L"Claude Code вернётся к прежнему входу. ", L"Claude Code rétablira sa connexion précédente. ") + text;
+        if (it->running()) text = Tr(L"Its Claude window and Claude Code sessions will be closed first. ", L"Сначала закроются его окно Claude и сеансы Claude Code. ", L"La fenêtre Claude et les sessions Claude Code de ce compte seront d’abord fermées. ") + text;
+        if (!Dialogs::Ask(Owner(owner), Util::Format(Tr(L"Delete %s?", L"Удалить %s?", L"Supprimer %s ?"), Util::Q(name).c_str()), text, Tr(L"Delete", L"Да, удалить", L"Supprimer"), true)) return;
         it = Find(id);   // the list may have been rebuilt while the dialog was open
         if (!it || it->deleting) return;
         it->deleting = true; it->checked = false;
@@ -427,7 +429,7 @@ namespace App {
             try { Core::Delete(p); }
             catch (const std::wstring& e) { r->error = e; }
             catch (const std::exception& e) { r->error = Util::Format(L"%S", e.what()); }
-            catch (...) { r->error = Tr(L"Something went wrong", L"Что-то пошло не так"); }
+            catch (...) { r->error = Tr(L"Something went wrong", L"Что-то пошло не так", L"Une erreur est survenue"); }
             // A Code default that no longer exists would leave Code on that account's token.
             if (code && r->error.empty()) {
                 try { CodeAuth::Restore(); }
@@ -444,20 +446,20 @@ namespace App {
         auto name = t->name; bool live = t->running();
         auto store = Core::CodeSessionStore(t->p);
         if (store.empty()) {
-            Dialogs::Info(owner, Util::Format(Tr(L"Claude Code hasn't been used in %s yet", L"В %s ещё не открывали Claude Code"), Util::Q(name).c_str()),
-                          Tr(L"Open this account, sign in and visit the Code tab once. Then try again", L"Откройте этот аккаунт, войдите и один раз зайдите на вкладку Code. Потом повторите перенос"));
+            Dialogs::Info(owner, Util::Format(Tr(L"Claude Code hasn't been used in %s yet", L"В %s ещё не открывали Claude Code", L"Claude Code n’a pas encore été utilisé dans %s"), Util::Q(name).c_str()),
+                          Tr(L"Open this account, sign in and visit the Code tab once. Then try again", L"Откройте этот аккаунт, войдите и один раз зайдите на вкладку Code. Потом повторите перенос", L"Ouvrez ce compte, connectez-vous et ouvrez l’onglet Code une fois, puis réessayez"));
             return;
         }
-        if (live && !Dialogs::Ask(owner, Util::Format(Tr(L"%s is open", L"%s сейчас открыт"), Util::Q(name).c_str()),
-                                  Tr(L"The copied chats appear once you close and reopen that Claude window", L"Скопированные чаты появятся, когда вы закроете и снова откроете это окно Claude"),
-                                  Tr(L"Copy", L"Скопировать"))) return;
+        if (live && !Dialogs::Ask(owner, Util::Format(Tr(L"%s is open", L"%s сейчас открыт", L"%s est ouvert"), Util::Q(name).c_str()),
+                                  Tr(L"The copied chats appear once you close and reopen that Claude window", L"Скопированные чаты появятся, когда вы закроете и снова откроете это окно Claude", L"Les conversations copiées apparaîtront après le redémarrage de cette fenêtre Claude"),
+                                  Tr(L"Copy", L"Скопировать", L"Copier"))) return;
         int copied = 0, skipped = 0;
         try { for (auto& s : picked) { if (Core::CopyCodeSession(s, store)) copied++; else skipped++; } }
-        catch (const std::wstring& e) { Dialogs::Info(owner, Tr(L"Couldn't move the chats", L"Перенос не удался"), e); return; }
-        auto title = Tr(L"Copied: ", L"Скопировано: ") + Util::Count(copied, L"chat", L"chats", L"чат", L"чата", L"чатов");
-        auto text = skipped ? Util::Format(Tr(L"%s already in %s", L"Ещё %s в %s"), Util::Count(skipped, L"chat was", L"chats were", L"чат уже был", L"чата уже были", L"чатов уже были").c_str(), Util::Q(name).c_str())
-                            : Util::Format(Tr(L"They are now in %s too", L"Теперь они есть и в %s"), Util::Q(name).c_str());
-        if (copied && !live) { if (Dialogs::Ask(owner, title, text, Util::Format(Tr(L"Open %s", L"Открыть %s"), Util::Q(name).c_str()), false, Tr(L"Later", L"Позже"))) Launch({ targetId }, true); }
+        catch (const std::wstring& e) { Dialogs::Info(owner, Tr(L"Couldn't move the chats", L"Перенос не удался", L"Impossible de copier les conversations"), e); return; }
+        auto title = Tr(L"Copied: ", L"Скопировано: ", L"Copie terminée : ") + Util::Count(copied, L"chat", L"chats", L"чат", L"чата", L"чатов", L"conversation", L"conversations");
+        auto text = skipped ? Util::Format(Tr(L"%s already in %s", L"Ещё %s в %s", L"%s déjà dans %s"), Util::Count(skipped, L"chat was", L"chats were", L"чат уже был", L"чата уже были", L"чатов уже были", L"conversation était", L"conversations étaient").c_str(), Util::Q(name).c_str())
+                            : Util::Format(Tr(L"They are now in %s too", L"Теперь они есть и в %s", L"Les conversations sont également dans %s"), Util::Q(name).c_str());
+        if (copied && !live) { if (Dialogs::Ask(owner, title, text, Util::Format(Tr(L"Open %s", L"Открыть %s", L"Ouvrir %s"), Util::Q(name).c_str()), false, Tr(L"Later", L"Позже", L"Plus tard"))) Launch({ targetId }, true); }
         else Dialogs::Info(owner, title, text);
     }
 
@@ -472,20 +474,20 @@ namespace App {
         WinShell::AllowDark(owner, Gfx::T.dark);
         HMENU m = CreatePopupMenu();
         auto key = it->index <= 9 ? Util::Format(L"\t%d", it->index) : L"";
-        AppendMenuW(m, MF_STRING, 1, ((it->running() ? Tr(L"Switch to window", L"Перейти к окну") : Tr(L"Open", L"Открыть")) + key).c_str());
-        AppendMenuW(m, MF_STRING | (it->running() ? 0 : MF_GRAYED), 8, Tr(L"Restart\tCtrl+R", L"Перезапустить\tCtrl+R"));
-        AppendMenuW(m, MF_STRING | (it->running() ? 0 : MF_GRAYED), 9, Tr(L"Close Claude", L"Закрыть Claude"));
-        AppendMenuW(m, MF_STRING | (it->autoOpen ? MF_CHECKED : 0), 2, Tr(L"Open when Windows starts", L"Открывать при входе в Windows"));
+        AppendMenuW(m, MF_STRING, 1, ((it->running() ? Tr(L"Switch to window", L"Перейти к окну", L"Afficher la fenêtre") : Tr(L"Open", L"Открыть", L"Ouvrir")) + key).c_str());
+        AppendMenuW(m, MF_STRING | (it->running() ? 0 : MF_GRAYED), 8, Tr(L"Restart\tCtrl+R", L"Перезапустить\tCtrl+R", L"Redémarrer\tCtrl+R"));
+        AppendMenuW(m, MF_STRING | (it->running() ? 0 : MF_GRAYED), 9, Tr(L"Close Claude", L"Закрыть Claude", L"Fermer Claude"));
+        AppendMenuW(m, MF_STRING | (it->autoOpen ? MF_CHECKED : 0), 2, Tr(L"Open when Windows starts", L"Открывать при входе в Windows", L"Ouvrir au démarrage de Windows"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING | (codeBusy ? MF_GRAYED : 0) | (id == codeProfile ? MF_CHECKED : 0), 10, Tr(L"Use for Claude Code", L"Использовать для Claude Code"));
-        if (id == codeProfile) AppendMenuW(m, MF_STRING | (codeBusy ? MF_GRAYED : 0), 11, Tr(L"Restore previous Code login", L"Вернуть прежний вход Code"));
+        AppendMenuW(m, MF_STRING | (codeBusy ? MF_GRAYED : 0) | (id == codeProfile ? MF_CHECKED : 0), 10, Tr(L"Use for Claude Code", L"Использовать для Claude Code", L"Utiliser pour Claude Code"));
+        if (id == codeProfile) AppendMenuW(m, MF_STRING | (codeBusy ? MF_GRAYED : 0), 11, Tr(L"Restore previous Code login", L"Вернуть прежний вход Code", L"Rétablir la connexion Code précédente"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING, 3, Tr(L"Rename\tF2", L"Переименовать\tF2"));
-        AppendMenuW(m, MF_STRING, 4, Tr(L"Desktop shortcut", L"Ярлык на рабочий стол"));
-        AppendMenuW(m, MF_STRING, 5, Tr(L"Move Code chats…", L"Перенести чаты Code…"));
-        AppendMenuW(m, MF_STRING, 6, Tr(L"Show profile folder", L"Показать папку профиля"));
+        AppendMenuW(m, MF_STRING, 3, Tr(L"Rename\tF2", L"Переименовать\tF2", L"Renommer\tF2"));
+        AppendMenuW(m, MF_STRING, 4, Tr(L"Desktop shortcut", L"Ярлык на рабочий стол", L"Raccourci sur le Bureau"));
+        AppendMenuW(m, MF_STRING, 5, Tr(L"Move Code chats…", L"Перенести чаты Code…", L"Copier les conversations Code…"));
+        AppendMenuW(m, MF_STRING, 6, Tr(L"Show profile folder", L"Показать папку профиля", L"Afficher le dossier du profil"));
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-        AppendMenuW(m, MF_STRING | (it->p.isDefault ? MF_GRAYED : 0), 7, Tr(L"Delete…\tDel", L"Удалить…\tDel"));
+        AppendMenuW(m, MF_STRING | (it->p.isDefault ? MF_GRAYED : 0), 7, Tr(L"Delete…\tDel", L"Удалить…\tDel", L"Supprimer…\tSuppr"));
         SetMenuDefaultItem(m, 1, FALSE);
         int cmd = TrackPopupMenuEx(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, at.x, at.y, owner, nullptr);
         DestroyMenu(m);
@@ -498,13 +500,13 @@ namespace App {
         case 4: {
             auto profile = it->p;
             Core::CreateProfileShortcut(profile, Paths::Desktop());
-            Notify(Tr(L"Shortcut created", L"Ярлык готов"), Util::Format(Tr(L"%s is on the desktop", L"%s на рабочем столе"), Util::Q(L"Claude - " + profile.name).c_str()));
+            Notify(Tr(L"Shortcut created", L"Ярлык готов", L"Raccourci créé"), Util::Format(Tr(L"%s is on the desktop", L"%s на рабочем столе", L"%s est sur le Bureau"), Util::Q(L"Claude - " + profile.name).c_str()));
             break;
         }
         case 5: Dialogs::Transfer(owner, id); break;
         case 6:
             if (Util::IsDir(it->p.path)) ShellExecuteW(nullptr, L"open", it->p.path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            else Dialogs::Info(owner, Tr(L"No folder yet", L"Папки пока нет"), Tr(L"It appears when the account is opened for the first time", L"Она появится, когда аккаунт откроется в первый раз"));
+            else Dialogs::Info(owner, Tr(L"No folder yet", L"Папки пока нет", L"Aucun dossier pour le moment"), Tr(L"It appears when the account is opened for the first time", L"Она появится, когда аккаунт откроется в первый раз", L"Le dossier sera créé à la première ouverture du compte"));
             break;
         case 7: Delete(id, owner); break;
         case 8: Restart({ id }); break;
@@ -554,7 +556,7 @@ namespace App {
             auto r = (LaunchResult*)l;
             if (!r->errors.empty()) {
                 for (auto& i : items) i.launching = i.closing = false;
-                auto title = r->closing ? Tr(L"Couldn't close Claude", L"Не удалось закрыть Claude") : Tr(L"Couldn't open Claude", L"Не удалось открыть Claude");
+                auto title = r->closing ? Tr(L"Couldn't close Claude", L"Не удалось закрыть Claude", L"Impossible de fermer Claude") : Tr(L"Couldn't open Claude", L"Не удалось открыть Claude", L"Impossible d’ouvrir Claude");
                 if (Picker::Visible()) Dialogs::Info(Picker::Handle(), title, r->errors[0]);
                 else Notify(title, r->errors[0], true);
             }
@@ -566,7 +568,7 @@ namespace App {
         }
         case WM_ADDED: {
             auto p = (Profile*)l;
-            if (!p) { Dialogs::Info(Owner(nullptr), Tr(L"Couldn't add an account", L"Не удалось добавить аккаунт"), Tr(L"Details were written to ", L"Подробности записаны в ") + Paths::Log); return 0; }
+            if (!p) { Dialogs::Info(Owner(nullptr), Tr(L"Couldn't add an account", L"Не удалось добавить аккаунт", L"Impossible d’ajouter un compte"), Tr(L"Details were written to ", L"Подробности записаны в ", L"Les détails sont dans ") + Paths::Log); return 0; }
             auto id = p->id;
             std::vector<Profile> list; for (auto& i : items) list.push_back(i.p);
             list.push_back(*p); delete p;
@@ -589,7 +591,7 @@ namespace App {
             } else {
                 if (auto it = Find(r->id)) it->deleting = false;
                 RedrawAll();
-                Dialogs::Info(Owner(nullptr), Tr(L"Couldn't delete", L"Не удалось удалить"), r->error);
+                Dialogs::Info(Owner(nullptr), Tr(L"Couldn't delete", L"Не удалось удалить", L"Impossible de supprimer"), r->error);
             }
             delete r;
             Refresh();
@@ -601,12 +603,12 @@ namespace App {
             bool changed = codeProblem != r->error;
             codeProfile = r->profile; codeProblem = r->error;
             if (!r->error.empty() && (r->requested || changed)) {
-                if (r->requested) Dialogs::Info(Owner(nullptr), Tr(L"Claude Code", L"Claude Code"), r->error);
+                if (r->requested) Dialogs::Info(Owner(nullptr), Tr(L"Claude Code", L"Claude Code", L"Claude Code"), r->error);
                 else Notify(L"Claude Code", r->error, true);
             } else if (r->requested && r->error.empty()) {
                 auto it = Find(codeProfile);
-                auto text = it ? Util::Format(Tr(L"New Claude Code sessions use %s. Restart any running Code session to apply", L"Новые сеансы Claude Code используют %s. Уже работающий Code нужно перезапустить"), Util::Q(it->name).c_str())
-                               : std::wstring(Tr(L"The previous Claude Code login is active again", L"Прежний вход Claude Code снова активен"));
+                auto text = it ? Util::Format(Tr(L"New Claude Code sessions use %s. Restart any running Code session to apply", L"Новые сеансы Claude Code используют %s. Уже работающий Code нужно перезапустить", L"Les nouvelles sessions Claude Code utilisent %s. Redémarrez les sessions Code en cours pour appliquer le changement"), Util::Q(it->name).c_str())
+                               : std::wstring(Tr(L"The previous Claude Code login is active again", L"Прежний вход Claude Code снова активен", L"La connexion précédente de Claude Code est de nouveau active"));
                 Notify(L"Claude Code", text);
             }
             delete r; RedrawAll(); return 0;
@@ -693,7 +695,7 @@ namespace App {
             std::vector<std::wstring> autoIds; std::vector<std::wstring> names;
             for (auto& i : items) if (i.autoOpen) { autoIds.push_back(i.p.id); names.push_back(i.name); }
             if (AskAtStartup()) ShowPicker(true);
-            else if (!autoIds.empty()) { Launch(autoIds, false); Notify(AppTitle(), Tr(L"Opening ", L"Открываю ") + Util::Names(names)); }
+            else if (!autoIds.empty()) { Launch(autoIds, false); Notify(AppTitle(), Tr(L"Opening ", L"Открываю ", L"Ouverture de ") + Util::Names(names)); }
         }
     }
 }

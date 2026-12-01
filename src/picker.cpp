@@ -90,18 +90,18 @@ namespace {
                 double left = SecondsLeft();
                 if (left <= 0) { FinishCountdown(); return; }
                 std::vector<std::wstring> names; for (auto i : Checked()) names.push_back(i->name);
-                title = L10n::ru ? Util::Format(L"Через %d с %s %s", (int)std::ceil(left), names.size() == 1 ? L"откроется" : L"откроются", Util::Names(names).c_str())
-                                 : Util::Format(L"Opening %s in %d s", Util::Names(names).c_str(), (int)std::ceil(left));
-                text = Tr(L"Press any key to choose yourself", L"Нажмите любую клавишу, чтобы выбрать самостоятельно");
-                button = Tr(L"Open now", L"Открыть сейчас");
+                title = L10n::IsRussian() ? Util::Format(L"Через %d с %s %s", (int)std::ceil(left), names.size() == 1 ? L"откроется" : L"откроются", Util::Names(names).c_str())
+                                 : Util::Format(Tr(L"Opening %s in %d s", L"", L"Ouverture de %s dans %d s"), Util::Names(names).c_str(), (int)std::ceil(left));
+                text = Tr(L"Press any key to choose yourself", L"Нажмите любую клавишу, чтобы выбрать самостоятельно", L"Appuyez sur une touche pour choisir");
+                button = Tr(L"Open now", L"Открыть сейчас", L"Ouvrir maintenant");
                 float w = (float)(r.w * left / countdownTotal);
                 Fill({ r.x, r.B() - 3, w, 3 }, T.accent, 1.5f);
                 Animate();
             } else {
                 auto it = App::Find(newAccount);
-                title = Tr(L"Sign in in the new Claude window", L"Войдите в аккаунт в новом окне Claude");
-                text = Util::Format(Tr(L"The name %s is selected: type your own, like “Work”", L"Имя %s уже выделено: впишите своё, например «Работа»"), Util::Q(it ? it->name : newAccount).c_str());
-                button = Tr(L"Done", L"Готово");
+                title = Tr(L"Sign in in the new Claude window", L"Войдите в аккаунт в новом окне Claude", L"Connectez-vous dans la nouvelle fenêtre Claude");
+                text = Util::Format(Tr(L"The name %s is selected: type your own, like “Work”", L"Имя %s уже выделено: впишите своё, например «Работа»", L"Le nom %s est sélectionné. Saisissez le vôtre, par exemple « Travail »"), Util::Q(it ? it->name : newAccount).c_str());
+                button = Tr(L"Done", L"Готово", L"Terminé");
             }
             float bw = Measure(button, Font(14)).width + 26;
             bannerButton = { r.R() - bw - 12, r.y + 16, bw, 32 };
@@ -182,7 +182,7 @@ namespace {
                 Text(it.name, { r.x + 8, r.y + 94, r.w - 16, 22 }, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD), T.text, Align::Center);
             auto statusColor = it.launching || it.closing || it.deleting ? T.accentText : it.running() ? T.success : T.text2;
             bool code = App::CodeProfile() == it.p.id;
-            auto status = code ? std::wstring(Tr(L"Claude Code default", L"Основной для Code")) : it.Status();
+            auto status = code ? std::wstring(Tr(L"Claude Code default", L"Основной для Code", L"Par défaut pour Claude Code")) : it.Status();
             Text(status, { r.x + 8, r.y + 116, r.w - 16, 18 }, Font(12), code ? T.accentText : statusColor, Align::Center);
 
             // Plan usage, only when current; otherwise the section is not drawn at all.
@@ -190,9 +190,9 @@ namespace {
             if (u.known) {
                 float ux = r.x + 14, uw = r.w - 28;
                 Line(ux, r.y + 142, ux + uw, r.y + 142, T.layerStroke);
-                UsageRow(ux, r.y + 150, uw, Tr(L"5 h", L"5 ч"), u.fiveHour, false);
-                UsageRow(ux, r.y + 167, uw, Tr(L"7 d", L"7 дн"), u.week, false);
-                Text(Tr(L"Updated ", L"Обновлено ") + Core::Age(u.newest()), { r.x + 6, r.y + 184, r.w - 12, 14 }, Font(10.5f), T.text3, Align::Center);
+                UsageRow(ux, r.y + 150, uw, Tr(L"5 h", L"5 ч", L"5 h"), u.fiveHour, false);
+                UsageRow(ux, r.y + 167, uw, Tr(L"7 d", L"7 дн", L"7 j"), u.week, false);
+                Text(Tr(L"Updated ", L"Обновлено ", L"Actualisé ") + Core::Age(u.newest()), { r.x + 6, r.y + 184, r.w - 12, 14 }, Font(10.5f), T.text3, Align::Center);
             }
         }
 
@@ -204,15 +204,15 @@ namespace {
             DashedStroke(p > 0 ? r.Inset(1) : r, s, 8);
             Circle(r.x + r.w / 2, r.y + 58, 28, T.badge);
             Glyph(Glyphs::Add, { r.x + r.w / 2 - 28, r.y + 30, 56, 56 }, 20, T.text2);
-            Text(Tr(L"Add", L"Добавить"), { r.x, r.y + 94, r.w, 22 }, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD), T.text, Align::Center);
-            Text(Tr(L"New sign-in", L"Новый вход"), { r.x, r.y + 116, r.w, 18 }, Font(12), T.text2, Align::Center);
+            Text(Tr(L"Add", L"Добавить", L"Ajouter"), { r.x, r.y + 94, r.w, 22 }, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD), T.text, Align::Center);
+            Text(Tr(L"New sign-in", L"Новый вход", L"Nouvelle connexion"), { r.x, r.y + 116, r.w, 18 }, Font(12), T.text2, Align::Center);
             if (r.h > 170) Text(L"Ctrl+N", { r.x, r.y + 152, r.w, 18 }, Font(11), T.text3, Align::Center);
             Hit(id, r, [] { App::AddAccount(); });
             FocusRing(id, r, 8);
         }
 
         void Build() override {
-            Text(Tr(L"Choose an account", L"Какой аккаунт открыть?"), { Pad, 14, W - 2 * Pad - 40, 32 }, Font(20, DWRITE_FONT_WEIGHT_SEMI_BOLD, true), T.text);
+            Text(Tr(L"Choose an account", L"Какой аккаунт открыть?", L"Choisir un compte"), { Pad, 14, W - 2 * Pad - 40, 32 }, Font(20, DWRITE_FONT_WEIGHT_SEMI_BOLD, true), T.text);
             IconButton(Id("settings"), { W - Pad - 32, 14, 32, 32 }, Glyphs::Settings, [] { App::ShowSettings(); });
 
             float y = 58;
@@ -229,13 +229,13 @@ namespace {
             // Footer: the sign-in switch, and either a hint or the open-selected bar.
             bool show = App::ShowAtStartup();
             Toggle(Id("startup"), Pad, y + 6, show, [] { App::SetShowAtStartup(!App::ShowAtStartup()); Picker::Invalidate(); });
-            Text(Tr(L"Show when Windows starts", L"Показывать при входе в Windows"), { Pad + 50, y, 240, 32 }, Font(13), T.text2);
+            Text(Tr(L"Show when Windows starts", L"Показывать при входе в Windows", L"Afficher au démarrage de Windows"), { Pad + 50, y, 240, 32 }, Font(13), T.text2);
             Hit(Id("startuplabel"), { Pad + 50, y, 220, 32 }, [] { App::SetShowAtStartup(!App::ShowAtStartup()); Picker::Invalidate(); }, nullptr, false);
 
             auto picked = Checked();
             if (!picked.empty() && !CountingDown()) {
-                auto label = picked.size() == 1 ? Util::Format(Tr(L"Open %s", L"Открыть %s"), Util::Q(picked[0]->name).c_str())
-                                             : Tr(L"Open ", L"Открыть ") + Util::Count((int)picked.size(), L"account", L"accounts", L"аккаунт", L"аккаунта", L"аккаунтов");
+                auto label = picked.size() == 1 ? Util::Format(Tr(L"Open %s", L"Открыть %s", L"Ouvrir %s"), Util::Q(picked[0]->name).c_str())
+                                             : Tr(L"Open ", L"Открыть ", L"Ouvrir ") + Util::Count((int)picked.size(), L"account", L"accounts", L"аккаунт", L"аккаунта", L"аккаунтов", L"compte", L"comptes");
                 float bw = std::min(260.f, Measure(label, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD)).width + 28);
                 Button(Id("open-selected"), { W - Pad - bw, y, bw, 32 }, label, true, [this] {
                     std::vector<std::wstring> ids; for (auto i : Checked()) ids.push_back(i->p.id);
@@ -244,10 +244,10 @@ namespace {
                 RectF clear{ W - Pad - bw - 96, y, 88, 32 };
                 float ch = HotT(Id("clear"));
                 Fill(clear, Mix(D2D1::ColorF(0, 0, 0, 0), T.layerHover, ch), 4);
-                Text(Tr(L"Clear", L"Сбросить"), clear, Font(14), T.text2, Align::Center);
+                Text(Tr(L"Clear", L"Сбросить", L"Effacer"), clear, Font(14), T.text2, Align::Center);
                 Hit(Id("clear"), clear, [this] { ClearSelection(); });
             } else {
-                auto hint = Tr(L"Press a number to open, Ctrl+click to pick several", L"Цифра — открыть, Ctrl+клик — выбрать несколько");
+                auto hint = Tr(L"Press a number to open, Ctrl+click to pick several", L"Цифра — открыть, Ctrl+клик — выбрать несколько", L"Appuyez sur un chiffre pour ouvrir un compte. Utilisez Ctrl+clic pour en sélectionner plusieurs");
                 Text(hint, { W - Pad - 300, y, 300, 32 }, Font(12), T.text3, Align::Right);
             }
             contentHeight = y + 32 + 22;

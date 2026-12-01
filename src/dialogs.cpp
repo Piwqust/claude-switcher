@@ -101,12 +101,12 @@ namespace {
         void Build() override {
             float w = Client().w, y = 32;
             auto src = App::Find(source);
-            Text(Util::Format(Tr(L"Chats in %s", L"Чаты в %s"), Util::Q(src ? src->name : source).c_str()), { 24, y, w - 48, 30 }, Font(20, DWRITE_FONT_WEIGHT_SEMI_BOLD, true), T.text);
+            Text(Util::Format(Tr(L"Chats in %s", L"Чаты в %s", L"Conversations dans %s"), Util::Q(src ? src->name : source).c_str()), { 24, y, w - 48, 30 }, Font(20, DWRITE_FONT_WEIGHT_SEMI_BOLD, true), T.text);
             y += 44;
             bool all = std::find(picked.begin(), picked.end(), false) == picked.end();
             UINT allId = Id("tr-all");
             Check(allId, 24, y + 4, all, T.control);
-            Text(Tr(L"Select all", L"Выбрать все"), { 54, y, 200, 28 }, Font(14), T.text);
+            Text(Tr(L"Select all", L"Выбрать все", L"Tout sélectionner"), { 54, y, 200, 28 }, Font(14), T.text);
             Hit(allId, { 20, y, 200, 28 }, [this, all] { picked.assign(picked.size(), !all); Invalidate(); });
             y += 36;
 
@@ -134,7 +134,7 @@ namespace {
             listMax = maxScroll; listRect = list;
             y += listH + 18;
 
-            Text(Tr(L"Copy to", L"Куда"), { 24, y, 200, 20 }, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD), T.text);
+            Text(Tr(L"Copy to", L"Куда", L"Copier vers"), { 24, y, 200, 20 }, Font(14, DWRITE_FONT_WEIGHT_SEMI_BOLD), T.text);
             y += 26;
             float x = 24;
             for (size_t i = 0; i < targets.size(); i++) {
@@ -153,8 +153,8 @@ namespace {
                 if (x > w - 120 && i + 1 < targets.size()) { x = 24; y += 36; }
             }
             y += 30 + 24;
-            y += Footer(y, { { Tr(L"Copy", L"Скопировать"), 1 }, { Tr(L"Cancel", L"Отмена"), 0 } }, false,
-                        Tr(L"The chat stays here too. Carry on in one account at a time: the copies share their history", L"Чат останется и здесь. Продолжайте его в одном аккаунте: история у копий общая"));
+            y += Footer(y, { { Tr(L"Copy", L"Скопировать", L"Copier"), 1 }, { Tr(L"Cancel", L"Отмена", L"Annuler"), 0 } }, false,
+                        Tr(L"The chat stays here too. Carry on in one account at a time: the copies share their history", L"Чат останется и здесь. Продолжайте его в одном аккаунте: история у копий общая", L"La conversation reste disponible ici. Poursuivez-la dans un seul compte à la fois, car les copies partagent le même historique"));
             contentHeight = y;
         }
 
@@ -176,7 +176,7 @@ namespace Dialogs {
         return d.result == 1;
     }
 
-    void Info(HWND owner, const std::wstring& title, const std::wstring& text) { Ask(owner, title, text, Tr(L"OK", L"Понятно"), false, L""); }
+    void Info(HWND owner, const std::wstring& title, const std::wstring& text) { Ask(owner, title, text, Tr(L"OK", L"Понятно", L"OK"), false, L""); }
 
     void Transfer(HWND owner, const std::wstring& sourceId) {
         auto src = App::Find(sourceId);
@@ -184,14 +184,14 @@ namespace Dialogs {
         auto sessions = Core::CodeSessions(src->p);
         std::vector<std::wstring> targets;
         for (auto& i : App::items) if (i.p.id != sourceId) targets.push_back(i.p.id);
-        if (sessions.empty()) { Info(owner, Tr(L"Nothing to move", L"Переносить нечего"), Util::Format(Tr(L"%s has no Claude Code chats yet", L"В %s пока нет чатов Claude Code"), Util::Q(src->name).c_str())); return; }
-        if (targets.empty()) { Info(owner, Tr(L"Add a second account first", L"Нужен второй аккаунт"), Tr(L"Chats can be moved once there is another account to move them to", L"Добавьте ещё один аккаунт, и в него можно будет перенести чаты")); return; }
+        if (sessions.empty()) { Info(owner, Tr(L"Nothing to move", L"Переносить нечего", L"Aucune conversation à copier"), Util::Format(Tr(L"%s has no Claude Code chats yet", L"В %s пока нет чатов Claude Code", L"%s n’a aucune conversation Claude Code"), Util::Q(src->name).c_str())); return; }
+        if (targets.empty()) { Info(owner, Tr(L"Add a second account first", L"Нужен второй аккаунт", L"Ajoutez d’abord un deuxième compte"), Tr(L"Chats can be moved once there is another account to move them to", L"Добавьте ещё один аккаунт, и в него можно будет перенести чаты", L"Ajoutez un deuxième compte pour y copier des conversations")); return; }
         TransferDialog d; d.source = sourceId; d.sessions = sessions; d.picked.assign(sessions.size(), false); d.targets = targets;
-        d.Run(Tr(L"Move Code chats", L"Перенести чаты Code"), 600, owner);
+        d.Run(Tr(L"Move Code chats", L"Перенести чаты Code", L"Copier les conversations Code"), 600, owner);
         if (d.result != 1) return;
         std::vector<CodeSession> picked;
         for (size_t i = 0; i < sessions.size(); i++) if (d.picked[i]) picked.push_back(sessions[i]);
-        if (picked.empty()) { Info(owner, Tr(L"Nothing selected", L"Ничего не выбрано"), Tr(L"Tick the chats to copy", L"Отметьте чаты, которые нужно скопировать")); return; }
+        if (picked.empty()) { Info(owner, Tr(L"Nothing selected", L"Ничего не выбрано", L"Aucune sélection"), Tr(L"Tick the chats to copy", L"Отметьте чаты, которые нужно скопировать", L"Cochez les conversations à copier")); return; }
         App::CopyChats(owner, picked, targets[d.target]);
     }
 

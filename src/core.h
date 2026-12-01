@@ -39,16 +39,16 @@ struct CodeSession {
     ULONGLONG updated = 0;
 };
 
-// Interface language: English, or Russian when Windows itself is in Russian. Settings can
-// pin either one (and CPS_LANG=en|ru does, for screenshots). Strings sit in the code as
-// Tr(english, russian), so both stay side by side and neither can be forgotten.
+// Settings can follow Windows or select an interface language.
+// CPS_LANG=en|ru|fr overrides the preference for screenshots.
 namespace L10n {
-    extern bool ru;
+    bool IsRussian();
+    bool IsFrench();
     void Init();                                   // after Paths::Init
-    std::wstring Choice();                         // L"auto", L"en" or L"ru"
+    std::wstring Choice();                         // L"auto", L"en", L"ru" or L"fr"
     void Choose(const std::wstring& choice);
 }
-inline const wchar_t* Tr(const wchar_t* en, const wchar_t* ru) { return L10n::ru ? ru : en; }
+const wchar_t* Tr(const wchar_t* en, const wchar_t* ru, const wchar_t* fr);
 
 namespace Paths {
     extern std::wstring Root, Home, IconDir, InstalledExe, SettingsFile, Log, Self;
@@ -90,7 +90,7 @@ namespace Util {
     std::vector<HWND> AppWindowsOf(DWORD pid);
     std::wstring Plural(int n, const wchar_t* one, const wchar_t* few, const wchar_t* many);   // Russian forms
     // "3 accounts" / "3 аккаунта": the number with the word in the current language.
-    std::wstring Count(int n, const wchar_t* enOne, const wchar_t* enMany, const wchar_t* ruOne, const wchar_t* ruFew, const wchar_t* ruMany);
+    std::wstring Count(int n, const wchar_t* enOne, const wchar_t* enMany, const wchar_t* ruOne, const wchar_t* ruFew, const wchar_t* ruMany, const wchar_t* frOne, const wchar_t* frMany);
     std::wstring Q(const std::wstring& s);         // “quoted” or «в кавычках»
     std::wstring When(ULONGLONG fileTime);
     std::wstring Clock(const SYSTEMTIME& t);

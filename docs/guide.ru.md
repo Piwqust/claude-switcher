@@ -2,7 +2,7 @@
 
 Всё, что умеет Claude Profile Switcher, в том порядке, в каком это обычно нужно. Коротко — в [README](../README.ru.md), как всё устроено внутри — в разделе [Как это работает](how-it-works.ru.md).
 
-<sub>[English](guide.md)</sub>
+<sub>[English](guide.md) · [Français](guide.fr.md)</sub>
 
 - [Установка](#установка)
 - [Окно выбора](#окно-выбора)

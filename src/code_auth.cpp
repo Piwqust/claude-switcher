@@ -16,9 +16,9 @@ namespace {
     struct Lock {
         Handle mutex;
         Lock() : mutex(CreateMutexW(nullptr, FALSE, Paths::Demo ? L"Local\\CpsCodeAuthDemo" : L"Local\\CpsCodeAuth")) {
-            if (!mutex.h) throw std::wstring(Tr(L"Couldn't lock Claude Code settings", L"Не удалось заблокировать настройки Claude Code"));
+            if (!mutex.h) throw std::wstring(Tr(L"Couldn't lock Claude Code settings", L"Не удалось заблокировать настройки Claude Code", L"Impossible de verrouiller les paramètres de Claude Code"));
             DWORD r = WaitForSingleObject(mutex.h, 15000);
-            if (r != WAIT_OBJECT_0 && r != WAIT_ABANDONED) throw std::wstring(Tr(L"Claude Code settings are busy. Try again", L"Настройки Claude Code заняты. Повторите попытку"));
+            if (r != WAIT_OBJECT_0 && r != WAIT_ABANDONED) throw std::wstring(Tr(L"Claude Code settings are busy. Try again", L"Настройки Claude Code заняты. Повторите попытку", L"Les paramètres de Claude Code sont en cours d’utilisation. Réessayez"));
         }
         ~Lock() { ReleaseMutex(mutex.h); }
     };
@@ -27,22 +27,22 @@ namespace {
         if (Paths::Demo) return Paths::Root + L"\\.code\\settings.json";
         wchar_t home[MAX_PATH * 2]{};
         GetEnvironmentVariableW(L"USERPROFILE", home, ARRAYSIZE(home));
-        if (!home[0]) throw std::wstring(Tr(L"USERPROFILE is missing", L"Не задана папка пользователя Windows"));
+        if (!home[0]) throw std::wstring(Tr(L"USERPROFILE is missing", L"Не задана папка пользователя Windows", L"La variable USERPROFILE est absente"));
         return std::wstring(home) + L"\\.claude\\settings.json";
     }
     void CheckFile(const std::wstring& path) {
         DWORD a = GetFileAttributesW(path.c_str());
         if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND)
-            throw std::wstring(Tr(L"Couldn't access Claude Code settings. The file was left unchanged", L"Нет доступа к настройкам Claude Code. Файл не изменён"));
+            throw std::wstring(Tr(L"Couldn't access Claude Code settings. The file was left unchanged", L"Нет доступа к настройкам Claude Code. Файл не изменён", L"Impossible d’accéder aux paramètres de Claude Code. Le fichier a été conservé tel quel"));
         if (a != INVALID_FILE_ATTRIBUTES && (a & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)))
-            throw std::wstring(Tr(L"Claude Code settings must be a regular file", L"Настройки Claude Code должны быть обычным файлом"));
+            throw std::wstring(Tr(L"Claude Code settings must be a regular file", L"Настройки Claude Code должны быть обычным файлом", L"Les paramètres de Claude Code doivent être stockés dans un fichier ordinaire"));
     }
     json::Value ReadObject(const std::wstring& path) {
         CheckFile(path);
         if (!Util::Exists(path)) return json::Value::MakeObject();
         json::Value value;
         if (!json::Parser::Parse(Util::ReadText(path, true), value) || value.type != json::Value::Object)
-            throw std::wstring(Tr(L"Couldn't read Claude Code settings. The file was left unchanged", L"Не удалось прочитать настройки Claude Code. Файл не изменён"));
+            throw std::wstring(Tr(L"Couldn't read Claude Code settings. The file was left unchanged", L"Не удалось прочитать настройки Claude Code. Файл не изменён", L"Impossible de lire les paramètres de Claude Code. Le fichier a été conservé tel quel"));
         return value;
     }
     // Access tokens must not inherit a permissive ACL from an existing settings
@@ -51,22 +51,22 @@ namespace {
         CheckFile(path);
         CreateDirectoryW(Util::Parent(path).c_str(), nullptr);
         Handle processToken(nullptr);
-        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &processToken.h)) throw std::wstring(Tr(L"Couldn't read Windows user identity", L"Не удалось определить пользователя Windows"));
+        if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &processToken.h)) throw std::wstring(Tr(L"Couldn't read Windows user identity", L"Не удалось определить пользователя Windows", L"Impossible de lire l’identité de l’utilisateur Windows"));
         DWORD size = 0;
         GetTokenInformation(processToken.h, TokenUser, nullptr, 0, &size);
         std::vector<BYTE> info(size);
-        if (!size || !GetTokenInformation(processToken.h, TokenUser, info.data(), size, &size)) throw std::wstring(Tr(L"Couldn't read Windows user identity", L"Не удалось определить пользователя Windows"));
+        if (!size || !GetTokenInformation(processToken.h, TokenUser, info.data(), size, &size)) throw std::wstring(Tr(L"Couldn't read Windows user identity", L"Не удалось определить пользователя Windows", L"Impossible de lire l’identité de l’utilisateur Windows"));
         wchar_t* sid = nullptr;
-        if (!ConvertSidToStringSidW(((TOKEN_USER*)info.data())->User.Sid, &sid)) throw std::wstring(Tr(L"Couldn't read Windows user identity", L"Не удалось определить пользователя Windows"));
+        if (!ConvertSidToStringSidW(((TOKEN_USER*)info.data())->User.Sid, &sid)) throw std::wstring(Tr(L"Couldn't read Windows user identity", L"Не удалось определить пользователя Windows", L"Impossible de lire l’identité de l’utilisateur Windows"));
         std::wstring sddl = L"D:P(A;;FA;;;SY)(A;;FA;;;" + std::wstring(sid) + L")";
         LocalFree(sid);
         PSECURITY_DESCRIPTOR sd = nullptr;
-        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) throw std::wstring(Tr(L"Couldn't protect Claude Code settings", L"Не удалось защитить настройки Claude Code"));
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(), SDDL_REVISION_1, &sd, nullptr)) throw std::wstring(Tr(L"Couldn't protect Claude Code settings", L"Не удалось защитить настройки Claude Code", L"Impossible de protéger les paramètres de Claude Code"));
         SECURITY_ATTRIBUTES sa{ sizeof sa, sd, FALSE };
         auto tmp = path + Util::Format(L".cps-%lu-%llu.tmp", GetCurrentProcessId(), GetTickCount64());
         HANDLE file = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, &sa, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         LocalFree(sd);
-        if (file == INVALID_HANDLE_VALUE) throw std::wstring(Tr(L"Couldn't save Claude Code settings", L"Не удалось сохранить настройки Claude Code"));
+        if (file == INVALID_HANDLE_VALUE) throw std::wstring(Tr(L"Couldn't save Claude Code settings", L"Не удалось сохранить настройки Claude Code", L"Impossible d’enregistrer les paramètres de Claude Code"));
         std::wstring text; json::Write(text, value);
         int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), (int)text.size(), nullptr, 0, nullptr, nullptr);
         std::string bytes(n, '\0');
@@ -77,26 +77,26 @@ namespace {
         if (ok) ok = MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
         if (!ok) {
             DeleteFileW(tmp.c_str());
-            throw std::wstring(Tr(L"Couldn't save Claude Code settings. Try again", L"Не удалось сохранить настройки Claude Code. Повторите попытку"));
+            throw std::wstring(Tr(L"Couldn't save Claude Code settings. Try again", L"Не удалось сохранить настройки Claude Code. Повторите попытку", L"Impossible d’enregistrer les paramètres de Claude Code. Réessayez"));
         }
     }
     std::vector<BYTE> Decode(const std::wstring& text) {
         DWORD size = 0;
-        if (!CryptStringToBinaryW(text.data(), (DWORD)text.size(), CRYPT_STRING_BASE64, nullptr, &size, nullptr, nullptr)) throw std::wstring(Tr(L"Couldn't decode Desktop sign-in", L"Не удалось прочитать сохранённый вход Desktop"));
+        if (!CryptStringToBinaryW(text.data(), (DWORD)text.size(), CRYPT_STRING_BASE64, nullptr, &size, nullptr, nullptr)) throw std::wstring(Tr(L"Couldn't decode Desktop sign-in", L"Не удалось прочитать сохранённый вход Desktop", L"Impossible de décoder la connexion Desktop"));
         std::vector<BYTE> bytes(size);
-        if (!CryptStringToBinaryW(text.data(), (DWORD)text.size(), CRYPT_STRING_BASE64, bytes.data(), &size, nullptr, nullptr)) throw std::wstring(Tr(L"Couldn't decode Desktop sign-in", L"Не удалось прочитать сохранённый вход Desktop"));
+        if (!CryptStringToBinaryW(text.data(), (DWORD)text.size(), CRYPT_STRING_BASE64, bytes.data(), &size, nullptr, nullptr)) throw std::wstring(Tr(L"Couldn't decode Desktop sign-in", L"Не удалось прочитать сохранённый вход Desktop", L"Impossible de décoder la connexion Desktop"));
         bytes.resize(size); return bytes;
     }
     std::vector<BYTE> Unprotect(const BYTE* bytes, size_t size) {
         DATA_BLOB input{ (DWORD)size, const_cast<BYTE*>(bytes) }, out{};
         if (!CryptUnprotectData(&input, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out))
-            throw std::wstring(Tr(L"Windows couldn't read this Desktop sign-in", L"Windows не удалось прочитать сохранённый вход Desktop"));
+            throw std::wstring(Tr(L"Windows couldn't read this Desktop sign-in", L"Windows не удалось прочитать сохранённый вход Desktop", L"Windows ne peut pas lire cette connexion Desktop"));
         std::vector<BYTE> result(out.pbData, out.pbData + out.cbData);
         SecureZeroMemory(out.pbData, out.cbData); LocalFree(out.pbData); return result;
     }
     std::wstring Wide(const BYTE* data, size_t size) {
         int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char*)data, (int)size, nullptr, 0);
-        if (!n) throw std::wstring(Tr(L"Couldn't read Desktop sign-in encoding", L"Не удалось прочитать данные входа Desktop"));
+        if (!n) throw std::wstring(Tr(L"Couldn't read Desktop sign-in encoding", L"Не удалось прочитать данные входа Desktop", L"Impossible de lire l’encodage de la connexion Desktop"));
         std::wstring out(n, L'\0');
         MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char*)data, (int)size, out.data(), n); return out;
     }
@@ -107,7 +107,7 @@ namespace {
             auto state = ReadObject(folder + L"\\Local State");
             auto crypto = state.Find(L"os_crypt");
             auto wrapped = Decode(crypto ? crypto->Str(L"encrypted_key") : L"");
-            if (wrapped.size() <= 5 || memcmp(wrapped.data(), "DPAPI", 5)) throw std::wstring(Tr(L"Unsupported Desktop encryption", L"Этот формат шифрования Desktop пока не поддерживается"));
+            if (wrapped.size() <= 5 || memcmp(wrapped.data(), "DPAPI", 5)) throw std::wstring(Tr(L"Unsupported Desktop encryption", L"Этот формат шифрования Desktop пока не поддерживается", L"Chiffrement Desktop non pris en charge"));
             auto key = Unprotect(wrapped.data() + 5, wrapped.size() - 5);
             BCRYPT_ALG_HANDLE aes = nullptr; BCRYPT_KEY_HANDLE secret = nullptr;
             NTSTATUS status = BCryptOpenAlgorithmProvider(&aes, BCRYPT_AES_ALGORITHM, nullptr, 0);
@@ -122,7 +122,7 @@ namespace {
             if (secret) BCryptDestroyKey(secret);
             if (aes) BCryptCloseAlgorithmProvider(aes, 0);
             SecureZeroMemory(key.data(), key.size());
-            if (status < 0) throw std::wstring(Tr(L"Couldn't decrypt Desktop sign-in", L"Не удалось расшифровать сохранённый вход Desktop"));
+            if (status < 0) throw std::wstring(Tr(L"Couldn't decrypt Desktop sign-in", L"Не удалось расшифровать сохранённый вход Desktop", L"Impossible de déchiffrer la connexion Desktop"));
             plain.resize(got);
         } else plain = Unprotect(bytes.data(), bytes.size());
         json::Value cache;
@@ -130,7 +130,7 @@ namespace {
         SecureZeroMemory(plain.data(), plain.size());
         bool ok = json::Parser::Parse(text, cache) && cache.type == json::Value::Object;
         SecureZeroMemory(text.data(), text.size() * sizeof(wchar_t));
-        if (!ok) throw std::wstring(Tr(L"Couldn't read Desktop sign-in cache", L"Не удалось прочитать кэш входа Desktop"));
+        if (!ok) throw std::wstring(Tr(L"Couldn't read Desktop sign-in cache", L"Не удалось прочитать кэш входа Desktop", L"Impossible de lire le cache de connexion de Desktop"));
         return cache;
     }
     struct Token { std::wstring value, account; double expires = 0; };
@@ -156,7 +156,7 @@ namespace {
         }
         if (result.value.empty() || result.account.empty())
             throw std::wstring(Tr(L"Open this account in Claude Desktop to renew its saved sign-in, then try again. No new Claude Code login is needed",
-                                 L"Откройте этот аккаунт в Claude Desktop, чтобы обновился сохранённый вход, затем повторите. Отдельный вход в Claude Code не нужен"));
+                                 L"Откройте этот аккаунт в Claude Desktop, чтобы обновился сохранённый вход, затем повторите. Отдельный вход в Claude Code не нужен", L"Ouvrez ce compte dans Claude Desktop pour renouveler la connexion enregistrée, puis réessayez. Vous pouvez conserver votre connexion Claude Code"));
         return result;
     }
     struct Http {
@@ -167,40 +167,40 @@ namespace {
     void Validate(const Token& token) {
         if (Paths::Demo) return;
         Http session(WinHttpOpen(L"ClaudeProfileSwitcher/1.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
-        if (!session.h) throw std::wstring(Tr(L"Couldn't connect to Claude", L"Не удалось соединиться с сервером Claude"));
+        if (!session.h) throw std::wstring(Tr(L"Couldn't connect to Claude", L"Не удалось соединиться с сервером Claude", L"Impossible de joindre Claude"));
         WinHttpSetTimeouts(session.h, 10000, 10000, 10000, 10000);
         Http connection(WinHttpConnect(session.h, L"api.anthropic.com", INTERNET_DEFAULT_HTTPS_PORT, 0));
         Http request(connection.h ? WinHttpOpenRequest(connection.h, L"GET", L"/api/oauth/profile", nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr);
         DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
-        if (!request.h || !WinHttpSetOption(request.h, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof redirects)) throw std::wstring(Tr(L"Couldn't connect to Claude", L"Не удалось соединиться с сервером Claude"));
+        if (!request.h || !WinHttpSetOption(request.h, WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof redirects)) throw std::wstring(Tr(L"Couldn't connect to Claude", L"Не удалось соединиться с сервером Claude", L"Impossible de joindre Claude"));
         auto headers = L"Authorization: Bearer " + token.value + L"\r\nanthropic-beta: oauth-2025-04-20\r\n";
         bool sent = WinHttpSendRequest(request.h, headers.c_str(), (DWORD)headers.size(), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) != 0;
         SecureZeroMemory(headers.data(), headers.size() * sizeof(wchar_t));
-        if (!sent || !WinHttpReceiveResponse(request.h, nullptr)) throw std::wstring(Tr(L"Couldn't verify the account with Claude. Check your connection and try again", L"Не удалось проверить аккаунт на сервере Claude. Проверьте соединение и повторите"));
+        if (!sent || !WinHttpReceiveResponse(request.h, nullptr)) throw std::wstring(Tr(L"Couldn't verify the account with Claude. Check your connection and try again", L"Не удалось проверить аккаунт на сервере Claude. Проверьте соединение и повторите", L"Impossible de vérifier le compte auprès de Claude. Vérifiez votre connexion, puis réessayez"));
         DWORD status = 0, size = sizeof status;
         if (!WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX) || status != 200)
-            throw std::wstring(Tr(L"Claude didn't accept this saved sign-in. Open the account in Desktop, then try again", L"Claude не принял сохранённый вход. Откройте аккаунт в Desktop, затем повторите"));
+            throw std::wstring(Tr(L"Claude didn't accept this saved sign-in. Open the account in Desktop, then try again", L"Claude не принял сохранённый вход. Откройте аккаунт в Desktop, затем повторите", L"Claude a refusé la connexion enregistrée. Ouvrez le compte dans Desktop, puis réessayez"));
         std::vector<BYTE> body; BYTE buffer[4096]; DWORD got = 0;
         do {
-            if (!WinHttpReadData(request.h, buffer, sizeof buffer, &got)) throw std::wstring(Tr(L"Couldn't verify Claude account", L"Не удалось проверить аккаунт Claude"));
+            if (!WinHttpReadData(request.h, buffer, sizeof buffer, &got)) throw std::wstring(Tr(L"Couldn't verify Claude account", L"Не удалось проверить аккаунт Claude", L"Impossible de vérifier le compte Claude"));
             body.insert(body.end(), buffer, buffer + got);
-            if (body.size() > 1024 * 1024) throw std::wstring(Tr(L"Unexpected Claude response", L"Сервер Claude вернул неожиданный ответ"));
+            if (body.size() > 1024 * 1024) throw std::wstring(Tr(L"Unexpected Claude response", L"Сервер Claude вернул неожиданный ответ", L"Réponse inattendue de Claude"));
         } while (got);
         json::Value profile;
-        if (!json::Parser::Parse(Wide(body.data(), body.size()), profile)) throw std::wstring(Tr(L"Couldn't verify Claude account", L"Не удалось проверить аккаунт Claude"));
+        if (!json::Parser::Parse(Wide(body.data(), body.size()), profile)) throw std::wstring(Tr(L"Couldn't verify Claude account", L"Не удалось проверить аккаунт Claude", L"Impossible de vérifier le compte Claude"));
         auto account = profile.Find(L"account");
-        if (!account || account->Str(L"uuid") != token.account) throw std::wstring(Tr(L"The saved token belongs to another account. Open this profile in Desktop and try again", L"Сохранённый токен относится к другому аккаунту. Откройте этот профиль в Desktop и повторите"));
+        if (!account || account->Str(L"uuid") != token.account) throw std::wstring(Tr(L"The saved token belongs to another account. Open this profile in Desktop and try again", L"Сохранённый токен относится к другому аккаунту. Откройте этот профиль в Desktop и повторите", L"Le jeton enregistré appartient à un autre compte. Ouvrez ce profil dans Desktop, puis réessayez"));
     }
     std::wstring Hash(const std::wstring& text) {
         BYTE hash[32];
-        if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, (PUCHAR)text.data(), (ULONG)(text.size() * sizeof(wchar_t)), hash, sizeof hash) < 0) throw std::wstring(Tr(L"Couldn't verify Claude Code settings", L"Не удалось проверить настройки Claude Code"));
+        if (BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, (PUCHAR)text.data(), (ULONG)(text.size() * sizeof(wchar_t)), hash, sizeof hash) < 0) throw std::wstring(Tr(L"Couldn't verify Claude Code settings", L"Не удалось проверить настройки Claude Code", L"Impossible de vérifier les paramètres de Claude Code"));
         std::wstring out; for (BYTE b : hash) out += Util::Format(L"%02x", b); return out;
     }
     std::wstring ConfigToken(const json::Value& cfg) {
         auto env = cfg.Find(L"env");
-        if (env && env->type != json::Value::Object) throw std::wstring(Tr(L"Claude Code settings.env must be an object", L"Неверный формат env в настройках Claude Code"));
+        if (env && env->type != json::Value::Object) throw std::wstring(Tr(L"Claude Code settings.env must be an object", L"Неверный формат env в настройках Claude Code", L"settings.env doit être un objet dans les paramètres de Claude Code"));
         auto token = env ? env->Find(TokenEnv) : nullptr;
-        if (token && token->type != json::Value::String) throw std::wstring(Tr(L"Claude Code OAuth token must be a string", L"Неверный формат токена в настройках Claude Code"));
+        if (token && token->type != json::Value::String) throw std::wstring(Tr(L"Claude Code OAuth token must be a string", L"Неверный формат токена в настройках Claude Code", L"Le jeton OAuth de Claude Code doit être une chaîne de caractères"));
         return token ? token->s : L"";
     }
     bool Owned(const json::Value& state, const std::wstring& token) {
@@ -220,16 +220,16 @@ namespace {
             }
             auto env = cfg.Find(L"env");
             if (name != std::wstring(TokenEnv) && env && env->Find(name) && !env->Str(name).empty()) present = true;
-            if (present) throw Util::Format(Tr(L"%s overrides the default Claude Code account. Remove that explicit override first", L"%s переопределяет аккаунт Claude Code. Сначала уберите эту явную настройку"), name);
+            if (present) throw Util::Format(Tr(L"%s overrides the default Claude Code account. Remove that explicit override first", L"%s переопределяет аккаунт Claude Code. Сначала уберите эту явную настройку", L"%s remplace le compte Claude Code par défaut. Supprimez d’abord ce réglage"), name);
         }
         auto helper = cfg.Find(L"apiKeyHelper");
-        if (helper && !helper->IsNull()) throw std::wstring(Tr(L"apiKeyHelper overrides the Claude Code account. Remove that explicit setting first", L"apiKeyHelper переопределяет аккаунт Claude Code. Сначала уберите эту явную настройку"));
+        if (helper && !helper->IsNull()) throw std::wstring(Tr(L"apiKeyHelper overrides the Claude Code account. Remove that explicit setting first", L"apiKeyHelper переопределяет аккаунт Claude Code. Сначала уберите эту явную настройку", L"apiKeyHelper remplace le compte Claude Code. Supprimez d’abord ce réglage"));
     }
     void Apply(const Profile& profile, json::Value state) {
         auto path = ConfigPath();
         auto cfg = ReadObject(path);
         auto previous = ConfigToken(cfg);
-        if (!Owned(state, previous)) throw std::wstring(Tr(L"Claude Code has a token set outside the switcher. It was left unchanged", L"Токен Claude Code задан вне переключателя. Он не изменён"));
+        if (!Owned(state, previous)) throw std::wstring(Tr(L"Claude Code has a token set outside the switcher. It was left unchanged", L"Токен Claude Code задан вне переключателя. Он не изменён", L"Claude Code utilise un jeton configuré ailleurs. Ce jeton a été conservé"));
         CheckOverrides(cfg);
         auto token = ReadToken(profile);
         if (previous == token.value && state.Str(L"profileId") == profile.id) return;
@@ -237,7 +237,7 @@ namespace {
         // Re-read after the network request; don't discard unrelated edits made
         // while verification was in progress.
         cfg = ReadObject(path);
-        if (ConfigToken(cfg) != previous) throw std::wstring(Tr(L"Claude Code settings changed. Try again", L"Настройки Claude Code изменились. Повторите попытку"));
+        if (ConfigToken(cfg) != previous) throw std::wstring(Tr(L"Claude Code settings changed. Try again", L"Настройки Claude Code изменились. Повторите попытку", L"Les paramètres de Claude Code ont changé. Réessayez"));
         CheckOverrides(cfg);
         auto next = json::Value::MakeObject();
         next[L"profileId"] = profile.id;
@@ -279,7 +279,7 @@ namespace {
         auto path = ConfigPath(); auto cfg = ReadObject(path); auto token = ConfigToken(cfg);
         if (!Owned(state, token)) {
             PrivateWrite(StatePath(), json::Value::MakeObject());
-            throw std::wstring(Tr(L"The Claude Code token was changed outside the switcher. It was kept and automatic syncing is now off", L"Токен Claude Code изменён вне переключателя. Он сохранён, автоматическая синхронизация отключена"));
+            throw std::wstring(Tr(L"The Claude Code token was changed outside the switcher. It was kept and automatic syncing is now off", L"Токен Claude Code изменён вне переключателя. Он сохранён, автоматическая синхронизация отключена", L"Le jeton Claude Code a été modifié ailleurs. Il a été conservé et la synchronisation automatique est désactivée"));
         }
         if (!token.empty()) {
             if (state.Flag(L"hadToken", false)) cfg[L"env"][TokenEnv] = L"";
@@ -294,7 +294,7 @@ namespace {
         auto state = ReadObject(StatePath()); auto id = state.Str(L"profileId");
         if (id.empty()) return;
         Profile profile;
-        if (!Core::Resolve(id, profile)) throw std::wstring(Tr(L"The Claude Code profile no longer exists. Restore the previous login in Settings", L"Профиля Claude Code больше нет. Верните прежний вход в настройках"));
+        if (!Core::Resolve(id, profile)) throw std::wstring(Tr(L"The Claude Code profile no longer exists. Restore the previous login in Settings", L"Профиля Claude Code больше нет. Верните прежний вход в настройках", L"Le profil Claude Code a disparu. Rétablissez la connexion précédente dans les paramètres"));
         Apply(profile, state);
     }
 }

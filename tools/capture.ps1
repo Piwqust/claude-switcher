@@ -23,9 +23,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $titles = @{
-    picker   = @('Claude Accounts', 'Аккаунты Claude')
-    settings = @('Settings — Claude Accounts', 'Настройки — Аккаунты Claude')
-    flyout   = @('Account list', 'Список аккаунтов')
+    picker   = @('Claude Accounts', 'Аккаунты Claude', 'Comptes Claude')
+    settings = @('Settings — Claude Accounts', 'Настройки — Аккаунты Claude', 'Paramètres — Comptes Claude')
+    flyout   = @('Account list', 'Список аккаунтов', 'Liste des comptes')
 }
 Add-Type -AssemblyName System.Drawing
 Add-Type -Name W -Namespace Capture -MemberDefinition @'

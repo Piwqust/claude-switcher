@@ -70,7 +70,7 @@ namespace Gfx {
         if (it != cache.end()) return it->second;
         IDWriteTextFormat* f = nullptr;
         auto& fam = icons ? iconFamily : display ? displayFamily : textFamily;
-        DW->CreateTextFormat(fam.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L10n::ru ? L"ru-ru" : L"en-us", &f);
+        DW->CreateTextFormat(fam.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, Tr(L"en-us", L"ru-ru", L"fr-fr"), &f);
         cache[k] = f;
         return f;
     }

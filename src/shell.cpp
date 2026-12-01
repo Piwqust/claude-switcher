@@ -31,7 +31,7 @@ using namespace Gfx;
 
     std::wstring CreateProfileShortcut(const Profile& p, const std::wstring& dir) {
         auto lnk = dir + L"\\Claude - " + p.name + L".lnk";
-        auto desc = Util::Format(Tr(L"Open Claude with the %s account", L"Открыть Claude с аккаунтом %s"), Util::Q(DisplayName(p)).c_str());
+        auto desc = Util::Format(Tr(L"Open Claude with the %s account", L"Открыть Claude с аккаунтом %s", L"Ouvrir Claude avec le compte %s"), Util::Q(DisplayName(p)).c_str());
         if (p.isDefault && App.kind == L"Msix") SaveLink(lnk, L"explorer.exe", L"shell:AppsFolder\\" + App.aumid, ProfileIconPath(p), desc);
         // Goes through the switcher so Claude's path is resolved at click time and a click
         // on an open account brings its window forward.
@@ -115,7 +115,7 @@ using namespace Gfx;
             WriteHandler(LegacyProgId, exe);
         }
         RegStr(LinkCaps, L"ApplicationName", RunValue);
-        RegStr(LinkCaps, L"ApplicationDescription", Tr(L"Opens claude:// links in the Claude account you used last", L"Открывает ссылки claude:// в аккаунте Claude, которым вы пользовались последним"));
+        RegStr(LinkCaps, L"ApplicationDescription", Tr(L"Opens claude:// links in the Claude account you used last", L"Открывает ссылки claude:// в аккаунте Claude, которым вы пользовались последним", L"Ouvre les liens claude:// dans le dernier compte Claude utilisé"));
         RegStr(std::wstring(LinkCaps) + L"\\URLAssociations", L"claude", LinkProgId);
         RegStr(L"Software\\RegisteredApplications", RunValue, LinkCaps);
     }
@@ -175,16 +175,16 @@ using namespace Gfx;
         if (!Paths::Same(Paths::Self, Paths::InstalledExe)) {
             BOOL copied = FALSE;
             for (int i = 0; i < 20 && !copied; i++) { copied = CopyFileW(Paths::Self.c_str(), Paths::InstalledExe.c_str(), FALSE); if (!copied) Sleep(250); }
-            if (!copied) throw Util::Format(Tr(L"Couldn't copy the program to %s (code %lu)", L"Не удалось скопировать программу в %s (код %lu)"), Paths::Home.c_str(), GetLastError());
+            if (!copied) throw Util::Format(Tr(L"Couldn't copy the program to %s (code %lu)", L"Не удалось скопировать программу в %s (код %lu)", L"Impossible de copier le programme dans %s (code %lu)"), Paths::Home.c_str(), GetLastError());
             // Drop the "downloaded from the internet" mark so Windows does not warn on start.
             DeleteFileW((Paths::InstalledExe + L":Zone.Identifier").c_str());
         }
         auto exe = Paths::InstalledExe;
-        auto about = Tr(L"Switch between Claude accounts", L"Переключение между аккаунтами Claude");
+        auto about = Tr(L"Switch between Claude accounts", L"Переключение между аккаунтами Claude", L"Changer de compte Claude");
         SaveLink(Paths::Desktop() + L"\\Claude Profile Switcher.lnk", exe, L"", exe, about);
         SaveLink(Paths::StartMenu() + L"\\Claude Profile Switcher.lnk", exe, L"", exe, about);
         SaveLink(Paths::StartMenu() + L"\\Claude - Add account.lnk", exe, L"--add-account", AddAccountIconPath(),
-                 Tr(L"Sign in to another Claude account in a separate window", L"Войти в ещё один аккаунт Claude в отдельном окне"));
+                 Tr(L"Sign in to another Claude account in a separate window", L"Войти в ещё один аккаунт Claude в отдельном окне", L"Se connecter à un autre compte Claude dans une fenêtre séparée"));
         // Existing profile shortcuts may still point at an older version.
         for (auto& p : ProfileList(false))
             for (auto& dir : { Paths::Desktop(), Paths::StartMenu() })
@@ -217,7 +217,7 @@ namespace WinShell {
     void UpdateJumpList(const std::vector<Profile>& profiles) {
         if (Paths::Demo) return;
         static std::wstring signature;
-        std::wstring sig = Paths::Launcher() + (L10n::ru ? L"|ru" : L"|en");
+        std::wstring sig = Paths::Launcher() + Tr(L"|en", L"|ru", L"|fr");
         for (auto& p : profiles) sig += L"|" + p.id + L"=" + p.name;
         if (sig == signature) return;
         signature = sig;
@@ -230,11 +230,11 @@ namespace WinShell {
             CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&tasks));
             for (auto& p : profiles) {
                 auto name = Core::DisplayName(p);
-                if (auto t = Task(name, L"--launch \"" + p.id + L"\"", Core::ProfileIconPath(p), Util::Format(Tr(L"Open Claude with the %s account", L"Открыть Claude с аккаунтом %s"), Util::Q(name).c_str()))) { accounts->AddObject(t); t->Release(); }
+                if (auto t = Task(name, L"--launch \"" + p.id + L"\"", Core::ProfileIconPath(p), Util::Format(Tr(L"Open Claude with the %s account", L"Открыть Claude с аккаунтом %s", L"Ouvrir Claude avec le compte %s"), Util::Q(name).c_str()))) { accounts->AddObject(t); t->Release(); }
             }
-            if (auto t = Task(Tr(L"Add account", L"Добавить аккаунт"), L"--add-account", Core::AddAccountIconPath(), Tr(L"Sign in to another Claude account", L"Войти в ещё один аккаунт Claude"))) { tasks->AddObject(t); t->Release(); }
+            if (auto t = Task(Tr(L"Add account", L"Добавить аккаунт", L"Ajouter un compte"), L"--add-account", Core::AddAccountIconPath(), Tr(L"Sign in to another Claude account", L"Войти в ещё один аккаунт Claude", L"Se connecter à un autre compte Claude"))) { tasks->AddObject(t); t->Release(); }
             IObjectArray* arr = nullptr;
-            if (SUCCEEDED(accounts->QueryInterface(IID_PPV_ARGS(&arr)))) { list->AppendCategory(Tr(L"Accounts", L"Аккаунты"), arr); arr->Release(); }
+            if (SUCCEEDED(accounts->QueryInterface(IID_PPV_ARGS(&arr)))) { list->AppendCategory(Tr(L"Accounts", L"Аккаунты", L"Comptes"), arr); arr->Release(); }
             if (SUCCEEDED(tasks->QueryInterface(IID_PPV_ARGS(&arr)))) { list->AddUserTasks(arr); arr->Release(); }
             list->CommitList();
             accounts->Release(); tasks->Release(); if (removed) removed->Release();

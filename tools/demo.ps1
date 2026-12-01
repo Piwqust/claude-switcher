@@ -17,7 +17,7 @@ param(
     [string]$Exe = (Join-Path $PSScriptRoot '..\build\x64\ClaudeProfileSwitcher.exe'),
     [string]$Folder = (Join-Path $env:TEMP 'cps-demo'),   # keep it short: paths must stay under MAX_PATH
     [ValidateSet('system', 'dark', 'light')][string]$Theme = 'system',
-    [ValidateSet('en', 'ru', 'settings')][string]$Language = 'en',   # settings: whatever the Language setting says
+    [ValidateSet('en', 'ru', 'fr', 'settings')][string]$Language = 'en',   # settings: whatever the Language setting says
     [ValidateRange(1, 4)][double]$Scale = 0,               # 0: follow the monitor
     [switch]$Tray,
     [switch]$Startup,       # as at sign-in: with the countdown to the account set to open

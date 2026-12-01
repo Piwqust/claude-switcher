@@ -1,4 +1,5 @@
 #include "core.h"
+#include <atomic>
 #include <shlobj.h>
 #include <shobjidl.h>
 #include <shlwapi.h>
@@ -66,20 +67,44 @@ namespace Paths {
 // ================================================================ language
 
 namespace L10n {
-    bool ru = false;
+    enum class Language { English, Russian, French };
+    static std::atomic<Language> active{ Language::English };
 
-    static bool SystemRussian() { return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_RUSSIAN; }
+    bool IsRussian() { return active.load() == Language::Russian; }
+    bool IsFrench() { return active.load() == Language::French; }
+
+    static bool Explicit(const std::wstring& choice) {
+        return choice == L"fr" || choice == L"en" || choice == L"ru";
+    }
 
     static void Apply(const std::wstring& choice) {
         wchar_t forced[8] = {};
-        GetEnvironmentVariableW(L"CPS_LANG", forced, ARRAYSIZE(forced));
-        if (!wcscmp(forced, L"en") || !wcscmp(forced, L"ru")) { ru = !wcscmp(forced, L"ru"); return; }
-        ru = choice == L"ru" || (choice != L"en" && SystemRussian());
+        DWORD length = GetEnvironmentVariableW(L"CPS_LANG", forced, ARRAYSIZE(forced));
+        const auto selected = length == 2 && Explicit(forced) ? std::wstring(forced) : choice;
+        if (selected == L"fr") active = Language::French;
+        else if (selected == L"ru") active = Language::Russian;
+        else if (selected == L"en") active = Language::English;
+        else {
+            auto primary = PRIMARYLANGID(GetUserDefaultUILanguage());
+            active = primary == LANG_FRENCH ? Language::French :
+                     primary == LANG_RUSSIAN ? Language::Russian : Language::English;
+        }
     }
 
-    std::wstring Choice() { auto c = Settings::Str(L"Language", L"auto"); return c == L"en" || c == L"ru" ? c : L"auto"; }
+    std::wstring Choice() {
+        auto choice = Settings::Str(L"Language", L"auto");
+        return Explicit(choice) || choice == L"auto" ? choice : L"auto";
+    }
     void Init() { Apply(Choice()); }
     void Choose(const std::wstring& choice) { Settings::Set(L"Language", choice); Apply(choice); }
+}
+
+const wchar_t* Tr(const wchar_t* en, const wchar_t* ru, const wchar_t* fr) {
+    switch (L10n::active.load()) {
+    case L10n::Language::French: return fr;
+    case L10n::Language::Russian: return ru;
+    default: return en;
+    }
 }
 
 // ================================================================ util
@@ -179,35 +204,43 @@ namespace Util {
         return Format(L"%d %s", n, w);
     }
 
-    std::wstring Count(int n, const wchar_t* enOne, const wchar_t* enMany, const wchar_t* ruOne, const wchar_t* ruFew, const wchar_t* ruMany) {
-        return L10n::ru ? Plural(n, ruOne, ruFew, ruMany) : Format(L"%d %s", n, n == 1 ? enOne : enMany);
+    std::wstring Count(int n, const wchar_t* enOne, const wchar_t* enMany, const wchar_t* ruOne, const wchar_t* ruFew, const wchar_t* ruMany, const wchar_t* frOne, const wchar_t* frMany) {
+        if (L10n::IsFrench()) return Format(L"%d %s", n, n <= 1 ? frOne : frMany);
+        return L10n::IsRussian() ? Plural(n, ruOne, ruFew, ruMany) : Format(L"%d %s", n, n == 1 ? enOne : enMany);
     }
 
-    std::wstring Q(const std::wstring& s) { return L10n::ru ? L"«" + s + L"»" : L"“" + s + L"”"; }
+    std::wstring Q(const std::wstring& s) { return Tr(L"“", L"«", L"« ") + s + Tr(L"”", L"»", L" »"); }
 
     static const wchar_t* Months[] = { L"января", L"февраля", L"марта", L"апреля", L"мая", L"июня", L"июля",
                                        L"августа", L"сентября", L"октября", L"ноября", L"декабря" };
     static const wchar_t* MonthsEn[] = { L"January", L"February", L"March", L"April", L"May", L"June", L"July",
                                          L"August", L"September", L"October", L"November", L"December" };
 
-    // 10:09 in Russian; in English the user's own clock format (10:09 AM, or 10:09).
+    // English follows the Windows clock format. French and Russian use a 24-hour clock.
     std::wstring Clock(const SYSTEMTIME& t) {
-        if (L10n::ru) return Format(L"%d:%02d", t.wHour, t.wMinute);
+        if (L10n::IsRussian() || L10n::IsFrench()) return Format(Tr(L"%d:%02d", L"%d:%02d", L"%02d:%02d"), t.wHour, t.wMinute);
         wchar_t b[64];
         if (GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, &t, nullptr, b, ARRAYSIZE(b))) return b;
         return Format(L"%d:%02d", t.wHour, t.wMinute);
     }
 
+    static std::wstring FrenchDate(const SYSTEMTIME& t, bool year) {
+        wchar_t buffer[64];
+        if (GetDateFormatEx(L"fr-FR", 0, &t, year ? L"d MMMM yyyy" : L"d MMMM", buffer, ARRAYSIZE(buffer), nullptr)) return buffer;
+        return year ? Format(L"%d/%d/%d", t.wDay, t.wMonth, t.wYear) : Format(L"%d/%d", t.wDay, t.wMonth);
+    }
+
     std::wstring When(ULONGLONG ft) {
-        if (!ft) return Tr(L"Not opened yet", L"Ещё не открывался");
+        if (!ft) return Tr(L"Not opened yet", L"Ещё не открывался", L"Jamais ouvert");
         FILETIME f{ (DWORD)ft, (DWORD)(ft >> 32) }; SYSTEMTIME u, t, now;
         FileTimeToSystemTime(&f, &u); SystemTimeToTzSpecificLocalTime(nullptr, &u, &t);
         GetLocalTime(&now);
         auto day = [](const SYSTEMTIME& s) { FILETIME x; SYSTEMTIME d = s; d.wHour = d.wMinute = d.wSecond = d.wMilliseconds = 0; SystemTimeToFileTime(&d, &x); return ((ULONGLONG)x.dwHighDateTime << 32 | x.dwLowDateTime) / 864000000000ull; };
         auto diff = (long long)day(now) - (long long)day(t);
-        if (diff == 0) return Tr(L"Today, ", L"Сегодня, ") + Clock(t);
-        if (diff == 1) return Tr(L"Yesterday, ", L"Вчера, ") + Clock(t);
-        if (!L10n::ru) return t.wYear == now.wYear ? Format(L"%s %d", MonthsEn[t.wMonth - 1], t.wDay) : Format(L"%s %d, %d", MonthsEn[t.wMonth - 1], t.wDay, t.wYear);
+        if (diff == 0) return Tr(L"Today, ", L"Сегодня, ", L"Aujourd’hui, ") + Clock(t);
+        if (diff == 1) return Tr(L"Yesterday, ", L"Вчера, ", L"Hier, ") + Clock(t);
+        if (L10n::IsFrench()) return FrenchDate(t, t.wYear != now.wYear);
+        if (!L10n::IsRussian()) return t.wYear == now.wYear ? Format(L"%s %d", MonthsEn[t.wMonth - 1], t.wDay) : Format(L"%s %d, %d", MonthsEn[t.wMonth - 1], t.wDay, t.wYear);
         if (t.wYear == now.wYear) return Format(L"%d %s", t.wDay, Months[t.wMonth - 1]);
         return Format(L"%d %s %d", t.wDay, Months[t.wMonth - 1], t.wYear);
     }
@@ -215,8 +248,8 @@ namespace Util {
     // “Work”, “Work” and “Personal”, or "3 accounts".
     std::wstring Names(const std::vector<std::wstring>& n) {
         if (n.size() == 1) return Q(n[0]);
-        if (n.size() == 2) return Q(n[0]) + Tr(L" and ", L" и ") + Q(n[1]);
-        return Count((int)n.size(), L"account", L"accounts", L"аккаунт", L"аккаунта", L"аккаунтов");
+        if (n.size() == 2) return Q(n[0]) + Tr(L" and ", L" и ", L" et ") + Q(n[1]);
+        return Count((int)n.size(), L"account", L"accounts", L"аккаунт", L"аккаунта", L"аккаунтов", L"compte", L"comptes");
     }
 }
 
@@ -573,26 +606,26 @@ namespace Core {
         return false;
     }
 
-    std::wstring DisplayName(const Profile& p) { return p.isDefault && p.name == p.id ? Tr(L"Main", L"Основной") : p.name; }
+    std::wstring DisplayName(const Profile& p) { return p.isDefault && p.name == p.id ? Tr(L"Main", L"Основной", L"Principal") : p.name; }
 
     std::wstring ValidateName(const std::wstring& name, const std::wstring& exceptId) {
-        if (name.empty() || name.find_first_not_of(L' ') == std::wstring::npos) return Tr(L"The name can't be empty", L"Имя не может быть пустым");
-        if (name.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) return Tr(L"A name can't contain \\ / : * ? \" < > |", L"В имени не может быть \\ / : * ? \" < > |");
-        for (wchar_t c : name) if (c < 0x20) return Tr(L"The name contains control characters", L"В имени есть служебные символы");
-        if (name[0] == L'.' || name.back() == L'.' || name.back() == L' ') return Tr(L"A name can't start with a dot or end with a dot or a space", L"Имя не может начинаться с точки или заканчиваться точкой или пробелом");
+        if (name.empty() || name.find_first_not_of(L' ') == std::wstring::npos) return Tr(L"The name can't be empty", L"Имя не может быть пустым", L"Saisissez un nom");
+        if (name.find_first_of(L"\\/:*?\"<>|") != std::wstring::npos) return Tr(L"A name can't contain \\ / : * ? \" < > |", L"В имени не может быть \\ / : * ? \" < > |", L"Le nom ne peut pas contenir \\ / : * ? \" < > |");
+        for (wchar_t c : name) if (c < 0x20) return Tr(L"The name contains control characters", L"В имени есть служебные символы", L"Le nom contient des caractères de contrôle");
+        if (name[0] == L'.' || name.back() == L'.' || name.back() == L' ') return Tr(L"A name can't start with a dot or end with a dot or a space", L"Имя не может начинаться с точки или заканчиваться точкой или пробелом", L"Le nom ne peut pas commencer par un point ni se terminer par un point ou une espace");
         static const wchar_t* reserved[] = { L"CON", L"PRN", L"AUX", L"NUL", L"CONIN$", L"CONOUT$",
             L"COM1", L"COM2", L"COM3", L"COM4", L"COM5", L"COM6", L"COM7", L"COM8", L"COM9",
             L"LPT1", L"LPT2", L"LPT3", L"LPT4", L"LPT5", L"LPT6", L"LPT7", L"LPT8", L"LPT9" };
         auto base = name.substr(0, name.find(L'.'));
         while (!base.empty() && base.back() == L' ') base.pop_back();   // "CON .txt" is still CON
-        for (auto r : reserved) if (_wcsicmp(base.c_str(), r) == 0) return Util::Format(Tr(L"%s is a name Windows reserves", L"%s — зарезервированное имя Windows"), Util::Q(name).c_str());
-        if (name.size() > 40) return Tr(L"The name is too long, 40 characters at most", L"Имя слишком длинное, максимум 40 символов");
-        if (_wcsicmp(name.c_str(), L"Add account") == 0) return Tr(L"The switcher's own shortcut already uses this name", L"Это имя занято ярлыком самого переключателя");
+        for (auto r : reserved) if (_wcsicmp(base.c_str(), r) == 0) return Util::Format(Tr(L"%s is a name Windows reserves", L"%s — зарезервированное имя Windows", L"%s est un nom réservé par Windows"), Util::Q(name).c_str());
+        if (name.size() > 40) return Tr(L"The name is too long, 40 characters at most", L"Имя слишком длинное, максимум 40 символов", L"Le nom est trop long. Maximum : 40 caractères");
+        if (_wcsicmp(name.c_str(), L"Add account") == 0) return Tr(L"The switcher's own shortcut already uses this name", L"Это имя занято ярлыком самого переключателя", L"Le raccourci de l’application utilise déjà ce nom");
         for (auto& p : ProfileList(false)) {
             if (p.id == exceptId) continue;
-            if (_wcsicmp(p.id.c_str(), name.c_str()) == 0 || _wcsicmp(p.name.c_str(), name.c_str()) == 0) return Util::Format(Tr(L"There is already an account called %s", L"Аккаунт %s уже есть"), Util::Q(name).c_str());
+            if (_wcsicmp(p.id.c_str(), name.c_str()) == 0 || _wcsicmp(p.name.c_str(), name.c_str()) == 0) return Util::Format(Tr(L"There is already an account called %s", L"Аккаунт %s уже есть", L"Un compte porte déjà le nom %s"), Util::Q(name).c_str());
         }
-        if (exceptId.empty() && Util::Exists(Paths::Root + L"\\" + name)) return Util::Format(Tr(L"The profiles folder already has %s", L"Имя %s уже занято в папке профилей"), Util::Q(name).c_str());
+        if (exceptId.empty() && Util::Exists(Paths::Root + L"\\" + name)) return Util::Format(Tr(L"The profiles folder already has %s", L"Имя %s уже занято в папке профилей", L"%s existe déjà dans le dossier des profils"), Util::Q(name).c_str());
         return L"";
     }
 
@@ -603,10 +636,10 @@ namespace Core {
         if (!CreateDirectoryW((Paths::Root + L"\\" + name).c_str(), nullptr)) {
             DWORD err = GetLastError();
             if (err != ERROR_ALREADY_EXISTS)
-                throw Util::Format(Tr(L"Couldn't create the profile folder %s (code %lu)", L"Не удалось создать папку профиля %s (код %lu)"), Util::Q(name).c_str(), err);
+                throw Util::Format(Tr(L"Couldn't create the profile folder %s (code %lu)", L"Не удалось создать папку профиля %s (код %lu)", L"Impossible de créer le dossier du profil %s (code %lu)"), Util::Q(name).c_str(), err);
         }
         Profile p;
-        if (!Resolve(name, p)) throw Util::Format(Tr(L"The new account %s didn't appear", L"Новый аккаунт %s не появился"), Util::Q(name).c_str());
+        if (!Resolve(name, p)) throw Util::Format(Tr(L"The new account %s didn't appear", L"Новый аккаунт %s не появился", L"Le nouveau compte %s est introuvable"), Util::Q(name).c_str());
         // Straight to the sign-in screen: there is nothing else to do with an empty profile.
         Start(p.id);
         return p;
@@ -645,7 +678,7 @@ namespace Core {
             IApplicationActivationManager* m = nullptr; DWORD pid = 0;
             HRESULT hr = CoCreateInstance(CLSID_ApplicationActivationManager, nullptr, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&m));
             if (SUCCEEDED(hr)) { hr = m->ActivateApplication(App.aumid.c_str(), quoted.c_str(), AO_NONE, &pid); m->Release(); }
-            if (FAILED(hr)) throw Util::Format(Tr(L"Couldn't start Claude (code 0x%08lX)", L"Не удалось запустить Claude (код 0x%08lX)"), (unsigned long)hr);
+            if (FAILED(hr)) throw Util::Format(Tr(L"Couldn't start Claude (code 0x%08lX)", L"Не удалось запустить Claude (код 0x%08lX)", L"Impossible de démarrer Claude (code 0x%08lX)"), (unsigned long)hr);
             return;
         }
 
@@ -661,7 +694,7 @@ namespace Core {
             file = App.exe; args = L"--user-data-dir=\"" + path + L"\"" + (link.empty() ? L"" : L" " + quoted);
         }
         sei.lpFile = file.c_str(); sei.lpParameters = args.c_str(); sei.lpDirectory = dir.c_str();
-        if (!ShellExecuteExW(&sei)) throw Util::Format(Tr(L"Couldn't start Claude (code %lu)", L"Не удалось запустить Claude (код %lu)"), GetLastError());
+        if (!ShellExecuteExW(&sei)) throw Util::Format(Tr(L"Couldn't start Claude (code %lu)", L"Не удалось запустить Claude (код %lu)", L"Impossible de démarrer Claude (code %lu)"), GetLastError());
     }
 
     void OpenLink(const std::wstring& url) {
@@ -775,7 +808,7 @@ namespace Core {
                 ended += ending.size();
             }
             for (HANDLE h : hs) CloseHandle(h);
-            if (!ended) throw Util::Format(Tr(L"Couldn't close Claude (code %lu)", L"Не удалось закрыть Claude (код %lu)"), err);
+            if (!ended) throw Util::Format(Tr(L"Couldn't close Claude (code %lu)", L"Не удалось закрыть Claude (код %lu)", L"Impossible de fermer Claude (code %lu)"), err);
             return true;
         }
         return false;
@@ -927,11 +960,11 @@ namespace Core {
     }
 
     void Delete(const Profile& p) {
-        if (p.isDefault) throw std::wstring(Tr(L"The main account can't be deleted", L"Основной аккаунт удалить нельзя"));
+        if (p.isDefault) throw std::wstring(Tr(L"The main account can't be deleted", L"Основной аккаунт удалить нельзя", L"Le compte principal ne peut pas être supprimé"));
         auto path = Paths::Root + L"\\" + p.id;
         // Never recurse into anything that is not a direct child of our own folder.
         if (p.id.empty() || p.id[0] == L'.' || p.id.find_first_of(L"\\/") != std::wstring::npos || !Paths::Same(Util::Parent(path), Paths::Root))
-            throw Util::Format(Tr(L"Refusing to delete %s", L"Отказ удалять %s"), Util::Q(path).c_str());
+            throw Util::Format(Tr(L"Refusing to delete %s", L"Отказ удалять %s", L"Suppression de %s refusée"), Util::Q(path).c_str());
         if (Util::IsDir(path)) {
             // Its Claude window, then anything else still running from inside its folder.
             if (!Paths::Demo) { Close(p.id); EndProcesses(ProcessesInside(path)); }
@@ -947,9 +980,9 @@ namespace Core {
                 auto who = WhoUses(path);
                 auto msg = who.empty()
                     ? Util::Format(Tr(L"Windows wouldn't let go of the %s folder (code %lu). Close anything that may be using it and try again",
-                                      L"Windows не отпускает папку %s (код %lu). Закройте всё, что может её использовать, и повторите"), Util::Q(p.id).c_str(), err)
+                                      L"Windows не отпускает папку %s (код %lu). Закройте всё, что может её использовать, и повторите", L"Windows n’a pas pu libérer le dossier %s (code %lu). Fermez les applications qui pourraient l’utiliser, puis réessayez"), Util::Q(p.id).c_str(), err)
                     : Util::Format(Tr(L"%s is still using files of this account. Close it and try again",
-                                      L"Файлы этого аккаунта ещё использует %s. Закройте и повторите"), who.c_str());
+                                      L"Файлы этого аккаунта ещё использует %s. Закройте и повторите", L"%s utilise encore des fichiers de ce compte. Fermez-le, puis réessayez"), who.c_str());
                 Log(L"Delete " + p.id + L": " + msg);
                 throw msg;
             }
@@ -1040,8 +1073,8 @@ namespace Core {
                 json::Value v; json::Parser::Parse(Util::ReadText(s.file, true), v);
                 s.title = First(v, { L"title", L"name", L"summary", L"customTitle", L"displayName" });
                 auto folder = First(v, { L"cwd", L"workingDirectory", L"projectPath", L"folder", L"path" });
-                s.folder = folder.empty() ? L"" : Util::Lower(folder).find(L"\\scratch-workspaces\\") != std::wstring::npos ? Tr(L"no folder", L"без папки") : Util::Leaf(folder);
-                if (s.title.empty()) s.title = Tr(L"Chat ", L"Чат ") + s.fileName.substr(6, std::min<size_t>(8, s.fileName.size() - 11));
+                s.folder = folder.empty() ? L"" : Util::Lower(folder).find(L"\\scratch-workspaces\\") != std::wstring::npos ? Tr(L"no folder", L"без папки", L"sans dossier") : Util::Leaf(folder);
+                if (s.title.empty()) s.title = Tr(L"Chat ", L"Чат ", L"Conversation ") + s.fileName.substr(6, std::min<size_t>(8, s.fileName.size() - 11));
                 // The same chat can sit under two accounts after an earlier copy. List it once.
                 auto key = Util::Lower(s.fileName);
                 if (!found.count(key) || found[key].updated < s.updated) found[key] = s;
@@ -1079,7 +1112,7 @@ namespace Core {
         // ids (scratch folders are named after them) are left alone.
         ReplaceAll(text, L"\"" + s.account + L"\"", L"\"" + Util::Leaf(Util::Parent(store)) + L"\"");
         ReplaceAll(text, L"\"" + s.org + L"\"", L"\"" + Util::Leaf(store) + L"\"");
-        if (!Util::WriteText(dest, text, false)) throw Tr(L"Couldn't write the chat to ", L"Не удалось записать чат в ") + store;
+        if (!Util::WriteText(dest, text, false)) throw Tr(L"Couldn't write the chat to ", L"Не удалось записать чат в ", L"Impossible d’enregistrer la conversation dans ") + store;
         return true;
     }
 
@@ -1093,15 +1126,16 @@ namespace Core {
     std::wstring Age(long long ms) {
         if (ms <= 0) return L"";
         long long mins = (NowMs() - ms) / 60000;
-        if (mins < 2) return Tr(L"just now", L"только что");
-        if (mins < 60) return Util::Format(Tr(L"%lld min ago", L"%lld мин назад"), mins);
+        if (mins < 2) return Tr(L"just now", L"только что", L"à l’instant");
+        if (mins < 60) return Util::Format(Tr(L"%lld min ago", L"%lld мин назад", L"il y a %lld min"), mins);
         ULONGLONG ft = (ULONGLONG)ms * 10000 + 116444736000000000ull;
         FILETIME f{ (DWORD)ft, (DWORD)(ft >> 32) }; SYSTEMTIME u, t, now;
         FileTimeToSystemTime(&f, &u); SystemTimeToTzSpecificLocalTime(nullptr, &u, &t); GetLocalTime(&now);
-        if (mins < 20 * 60 && t.wDay == now.wDay) return Tr(L"at ", L"в ") + Util::Clock(t);
+        if (mins < 20 * 60 && t.wDay == now.wDay) return Tr(L"at ", L"в ", L"à ") + Util::Clock(t);
         static const wchar_t* m[] = { L"янв", L"фев", L"мар", L"апр", L"мая", L"июн", L"июл", L"авг", L"сен", L"окт", L"ноя", L"дек" };
         static const wchar_t* en[] = { L"Jan", L"Feb", L"Mar", L"Apr", L"May", L"Jun", L"Jul", L"Aug", L"Sep", L"Oct", L"Nov", L"Dec" };
-        if (!L10n::ru) return Util::Format(L"%s %d, ", en[t.wMonth - 1], t.wDay) + Util::Clock(t);
+        if (L10n::IsFrench()) return Util::FrenchDate(t, t.wYear != now.wYear) + L", " + Util::Clock(t);
+        if (!L10n::IsRussian()) return Util::Format(L"%s %d, ", en[t.wMonth - 1], t.wDay) + Util::Clock(t);
         return Util::Format(L"%d %s, %02d:%02d", t.wDay, m[t.wMonth - 1], t.wHour, t.wMinute);
     }
 
